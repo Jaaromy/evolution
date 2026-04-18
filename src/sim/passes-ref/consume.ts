@@ -1,4 +1,3 @@
-import { BACTERIA_STRIDE_F32 } from '../constants'
 import { traitMetabolism } from '../genome'
 
 const BASE_CONSUME_RATE = 1.0   // food units per tick at metabolism = 1.0
