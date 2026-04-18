@@ -32,12 +32,7 @@ export function reproducePass(
   child[4] = nextId
   child[5] = bacterium[4]  // parent_id
 
-  // Copy genome from parent
-  for (let i = 0; i < GENOME_WORDS; i++) {
-    child[6 + i] = bacterium[6 + i]
-  }
-
-  // Mutate child genome
+  // Mutate child genome (mutateGenome also copies, so no separate copy needed)
   const rng = rngForBacterium(ctx.seed, ctx.id, ctx.tick, STREAM_MUTATE)
   const parentGenome = new Uint32Array(GENOME_WORDS)
   for (let i = 0; i < GENOME_WORDS; i++) {
