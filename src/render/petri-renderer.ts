@@ -1,5 +1,5 @@
-import { GpuContext } from '../sim/gpu-context'
-import { BacteriaBuffers } from '../sim/bacteria-buffer'
+import type { GpuContext } from '../sim/gpu-context'
+import type { BacteriaBuffers } from '../sim/bacteria-buffer'
 import pointsWgsl from './shaders/points.wgsl?raw'
 
 const POINT_MODE_THRESHOLD = 200_000
@@ -30,15 +30,22 @@ export class PetriRenderer {
   }
 
   draw(count: number): void {
-    if (!this.pointsPipeline) return
-    const ctx = this.canvas.getContext('webgpu')!
-    const view = ctx.getCurrentTexture().createView()
+    if (!this.pointsPipeline || count === 0) return
+    const bindGroup = this.ctx.device.createBindGroup({
+      layout: this.pointsPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.bacteria.a } },
+        { binding: 1, resource: { buffer: this.uniformBuf } },
+      ],
+    })
+    const gpuCtx = this.canvas.getContext('webgpu')!
+    const view = gpuCtx.getCurrentTexture().createView()
     const enc = this.ctx.device.createCommandEncoder()
     const pass = enc.beginRenderPass({
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0.04, 0.04, 0.04, 1] }],
     })
-    // TODO: density mode when count > POINT_MODE_THRESHOLD
     pass.setPipeline(this.pointsPipeline)
+    pass.setBindGroup(0, bindGroup)
     pass.draw(count)
     pass.end()
     this.ctx.device.queue.submit([enc.finish()])

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createGpuContext } from '../sim/gpu-context'
 import { createBacteriaBuffers } from '../sim/bacteria-buffer'
+import { seedBacteria } from '../sim/seed'
 import { Scheduler } from '../sim/scheduler'
 import { PetriRenderer } from '../render/petri-renderer'
 import { useSimStore } from '../state/store'
@@ -14,36 +15,40 @@ export function PetriCanvas() {
     if (!canvas) return
 
     let animId: number
+    let destroyed = false
 
     async function init() {
       const ctx = await createGpuContext()
-      const bacteria = createBacteriaBuffers(ctx)
+      if (destroyed) { ctx.device.destroy(); return }
 
-      // Configure the WebGPU context before renderer init so the canvas is ready
+      const bacteria = createBacteriaBuffers(ctx)
+      seedBacteria(ctx.device, bacteria.a, 1024, 42)
       const gpuCtx = canvas!.getContext('webgpu')!
       gpuCtx.configure({ device: ctx.device, format: ctx.format })
 
       const renderer = new PetriRenderer(ctx, bacteria, canvas!)
       await renderer.init()
+      if (destroyed) { ctx.device.destroy(); return }
 
       const scheduler = new Scheduler(ctx, bacteria, { seed: 42, speed: 1, paused: false })
 
       let last = performance.now()
       function frame(now: number) {
+        if (destroyed) return
         const dt = now - last; last = now
         const state = useSimStore.getState()
         scheduler.config.speed = state.speed
         scheduler.config.paused = state.paused
         scheduler.step(dt)
         setTick(scheduler.getTick())
-        renderer.draw(0)  // count=0 until GPU compute passes are wired
+        renderer.draw(scheduler.getTick() > 0 ? 1024 : 0)
         animId = requestAnimationFrame(frame)
       }
       animId = requestAnimationFrame(frame)
     }
 
     init().catch(console.error)
-    return () => cancelAnimationFrame(animId)
+    return () => { destroyed = true; cancelAnimationFrame(animId) }
   }, [])
 
   return <canvas ref={canvasRef} style={{ width: '100%', height: '100%' }} />

@@ -13,7 +13,6 @@ struct Uniforms {
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0)       color: vec4<f32>,
-  @builtin(point_size) size: f32,
 }
 
 const STRIDE: u32 = 22u;
@@ -26,7 +25,6 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VSOut {
   if (alive == 0u) {
     out.pos = vec4<f32>(2.0, 2.0, 0.0, 1.0);  // clip away dead
     out.color = vec4<f32>(0.0);
-    out.size = 0.0;
     return out;
   }
   let px = bacteria[base + 0u];
@@ -40,7 +38,6 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VSOut {
   let resistanceGene = bacteria[base + 7u];  // GENE_RESISTANCE = 1, offset 6+1=7
   let r = f32(bitcast<u32>(resistanceGene)) / f32(0xFFFFFFFFu);
   out.color = vec4<f32>(r, 0.3, 1.0 - r, 0.8);
-  out.size = uniforms.point_size;
   return out;
 }
 
