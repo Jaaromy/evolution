@@ -1,5 +1,5 @@
 import { rngForBacterium } from '../rng'
-import { BACTERIA_STRIDE_F32, SIM_WIDTH, SIM_HEIGHT, STREAM_MOVE } from '../constants'
+import { SIM_WIDTH, SIM_HEIGHT, STREAM_MOVE } from '../constants'
 import { traitSpeed } from '../genome'
 
 const MAX_SPEED = 2.0  // pixels per tick at speed trait = 1.0
