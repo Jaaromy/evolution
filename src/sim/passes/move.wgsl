@@ -49,10 +49,7 @@ const GENE_RESISTANCE:   u32 = 1u;
 const GENE_METABOLISM:   u32 = 2u;
 const GENE_REPRODUCTION: u32 = 3u;
 
-fn traitSpeed(gene: u32) -> f32        { return f32(gene) / 4294967295.0; }
-fn traitResistance(gene: u32) -> f32   { return f32(gene) / 4294967295.0; }
-fn traitMetabolism(gene: u32) -> f32   { return 0.5 + (f32(gene) / 4294967295.0) * 1.5; }
-fn traitReproduction(gene: u32) -> f32 { return 1.0 + (f32(gene) / 4294967295.0) * 2.0; }
+fn traitSpeed(gene: u32) -> f32 { return f32(gene) / 4294967295.0; }
 
 // Uniforms and buffer bindings
 struct Uniforms {
