@@ -1,0 +1,18 @@
+export const SIM_WIDTH = 1024 // env texture width in cells
+export const SIM_HEIGHT = 1024 // env texture height in cells
+export const MAX_BACTERIA = 1_048_576 // 2^20 — power of 2 for compact pass
+
+const GENOME_SIZE = 16 // must match genome.ts GENOME_SIZE
+
+// Re-export as GENOME_WORDS (alias used in buffer math)
+export const GENOME_WORDS = GENOME_SIZE
+
+// Bacteria buffer layout in f32-sized slots
+export const BACTERIA_STRIDE_F32 = 6 + GENOME_WORDS // 22
+export const BACTERIA_STRIDE_BYTES = BACTERIA_STRIDE_F32 * 4 // 88
+
+// RNG stream indices (which stream each pass uses per bacterium)
+export const STREAM_MOVE = 0
+export const STREAM_DEATH = 1
+export const STREAM_MUTATE = 2
+export const STREAM_REPRODUCE = 3
