@@ -29,7 +29,7 @@ function makeBacterium(opts: {
 }
 
 test('move pass GPU output matches CPU reference', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   // Craft a live bacterium with non-zero speed gene
   const SEED = 12345
@@ -148,7 +148,7 @@ test('move pass GPU output matches CPU reference', async ({ page }) => {
 })
 
 test('move pass skips dead bacteria', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED = 99
   const TICK = 3

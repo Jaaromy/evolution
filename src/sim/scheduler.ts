@@ -34,7 +34,7 @@ export class Scheduler {
 
   private runTick(): void {
     // TODO: dispatch compute passes (move, consume, stress, reproduce, compact)
-    this.bacteria.swap()
+    // swap() goes here once passes write to bacteria.b
     this.tick++
   }
 

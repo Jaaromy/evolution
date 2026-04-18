@@ -107,7 +107,7 @@ async function runStressGPU(
 }
 
 test('stress pass: bacterium survives when stressor=0', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED = 100
   const TICK = 5
@@ -131,7 +131,7 @@ test('stress pass: bacterium survives when stressor=0', async ({ page }) => {
 })
 
 test('stress pass: death roll is bit-exact with CPU reference', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED = 77
   const TICK = 3
@@ -158,7 +158,7 @@ test('stress pass: death roll is bit-exact with CPU reference', async ({ page })
 })
 
 test('stress pass: full resistance prevents death', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED = 55
   const TICK = 2
@@ -184,7 +184,7 @@ test('stress pass: full resistance prevents death', async ({ page }) => {
 })
 
 test('stress pass: dead bacterium is skipped', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const bacterium = makeBacterium({ energy: 0.0, alive: 0, resistanceGene: 0 })
 

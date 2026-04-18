@@ -54,7 +54,7 @@ function makeBacterium(opts: {
 }
 
 test('reproduce pass: parent energy halved when threshold met', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED    = 10
   const TICK    = 1
@@ -163,7 +163,7 @@ test('reproduce pass: parent energy halved when threshold met', async ({ page })
 })
 
 test('reproduce pass: no reproduction when below threshold', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED    = 10
   const TICK    = 1

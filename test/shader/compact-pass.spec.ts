@@ -27,7 +27,7 @@ function makeBacteriaBuffer(
 }
 
 test('compact pass: 5 bacteria (3 alive) → 3 alive output in order', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   // alive flags: dead, alive, dead, alive, alive → output slots 0,1,2 = original 1,3,4
   const ALIVE_FLAGS = [0, 1, 0, 1, 1]
@@ -128,7 +128,7 @@ test('compact pass: 5 bacteria (3 alive) → 3 alive output in order', async ({ 
 })
 
 test('compact pass: all alive → no change in count or order', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const ALIVE_FLAGS = [1, 1, 1]
   const N           = ALIVE_FLAGS.length
@@ -208,7 +208,7 @@ test('compact pass: all alive → no change in count or order', async ({ page })
 })
 
 test('compact pass: all dead → count = 0', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const ALIVE_FLAGS = [0, 0, 0, 0]
   const N           = ALIVE_FLAGS.length

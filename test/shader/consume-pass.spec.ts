@@ -36,7 +36,7 @@ function makeBacterium(opts: {
 }
 
 test('consume pass: GPU energy gain matches CPU reference', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const SEED  = 42
   const TICK  = 1
@@ -130,7 +130,7 @@ test('consume pass: GPU energy gain matches CPU reference', async ({ page }) => 
 })
 
 test('consume pass: dead bacterium is skipped', async ({ page }) => {
-  await page.goto('about:blank')
+  await page.goto('http://localhost:5173')
 
   const bacterium = makeBacterium({ energy: 10.0, alive: 0, metabolismGene: 0x40000000 })
   const uniforms  = new Uint32Array([1, 1, 1, 0])
