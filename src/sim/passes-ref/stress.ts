@@ -32,7 +32,7 @@ export function stressPass(
   const rng = rngForBacterium(ctx.seed, ctx.id, ctx.tick, STREAM_DEATH)
   if ((rng[0] >>> 0) < threshold) {
     result[3] = 0  // die
-    result[2] = 0
+    result[2] = 0  // energy
   }
   return result
 }

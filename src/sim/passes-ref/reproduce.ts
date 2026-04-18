@@ -1,6 +1,6 @@
 import { rngForBacterium } from '../rng'
 import { BACTERIA_STRIDE_F32, GENOME_WORDS, STREAM_MUTATE } from '../constants'
-import { traitReproduction, mutateGenome } from '../genome'
+import { GENE_REPRODUCTION, traitReproduction, mutateGenome } from '../genome'
 
 const BASE_THRESHOLD = 200
 
@@ -17,7 +17,7 @@ export function reproducePass(
   const parent = new Float32Array(bacterium)
   if (parent[3] === 0) return [parent, null]  // dead
 
-  const reproGene = bacterium[9]  // 6 + GENE_REPRODUCTION(3)
+  const reproGene = bacterium[6 + GENE_REPRODUCTION]
   const threshold = traitReproduction(reproGene) * baseThreshold
   if (parent[2] < threshold) return [parent, null]
 
@@ -30,9 +30,11 @@ export function reproducePass(
   child[2] = parent[2]   // half energy
   child[3] = 1           // alive
   child[4] = nextId
-  child[5] = bacterium[4]  // parent_id
+  child[5] = bacterium[4]  // parent_id = parent's id field
 
-  // Mutate child genome (mutateGenome also copies, so no separate copy needed)
+  // Copy genome words from Float32Array → Uint32Array.
+  // Genome words are integer-valued floats (written as u32, stored in f32 buffer);
+  // ToUint32 conversion is lossless for values that are exactly float32-representable.
   const rng = rngForBacterium(ctx.seed, ctx.id, ctx.tick, STREAM_MUTATE)
   const parentGenome = new Uint32Array(GENOME_WORDS)
   for (let i = 0; i < GENOME_WORDS; i++) {
