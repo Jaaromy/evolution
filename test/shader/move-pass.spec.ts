@@ -137,8 +137,7 @@ test('move pass GPU output matches CPU reference', async ({ page }) => {
 
   const gpuOut = new Float32Array(gpuResult)
 
-  // Compare x and y positions with float tolerance
-  const TOL = 1e-4
+  // Compare x and y positions: toBeCloseTo(_, 3) = |diff| < 5e-4, adequate for f32 trig
   expect(gpuOut[0]).toBeCloseTo(cpuResult[0], 3)
   expect(gpuOut[1]).toBeCloseTo(cpuResult[1], 3)
 
