@@ -35,7 +35,6 @@ export class PetriRenderer {
       layout: this.pointsPipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer: this.bacteria.a } },
-        { binding: 1, resource: { buffer: this.uniformBuf } },
       ],
     })
     const gpuCtx = this.canvas.getContext('webgpu')!

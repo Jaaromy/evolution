@@ -41,7 +41,7 @@ export function PetriCanvas() {
         scheduler.config.paused = state.paused
         scheduler.step(dt)
         setTick(scheduler.getTick())
-        renderer.draw(scheduler.getTick() > 0 ? 1024 : 0)
+        renderer.draw(1024)
         animId = requestAnimationFrame(frame)
       }
       animId = requestAnimationFrame(frame)
@@ -51,5 +51,9 @@ export function PetriCanvas() {
     return () => { destroyed = true; cancelAnimationFrame(animId) }
   }, [])
 
-  return <canvas ref={canvasRef} style={{ width: '100%', height: '100%' }} />
+  return (
+    <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+    </div>
+  )
 }
