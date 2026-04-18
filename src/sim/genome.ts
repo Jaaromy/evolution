@@ -8,15 +8,20 @@ export const GENE_REPRODUCTION = 3   // reproduction threshold multiplier
 // genes 4-15: neutral variation / future expansion
 
 // Trait decoders: u32 gene → float in biologically meaningful range
+// Clamp before >>> 0 because Float32Array rounds 0xFFFFFFFF → 4294967296.0,
+// and 4294967296 >>> 0 = 0 in JS (wraps to 0).
+function u32(gene: number): number {
+  return Math.min(gene, 0xFFFFFFFF) >>> 0
+}
 
 /** Speed: 0.0 (immobile) → 1.0 (max speed) */
 export function traitSpeed(gene: number): number {
-  return (gene >>> 0) / 0xFFFFFFFF
+  return u32(gene) / 0xFFFFFFFF
 }
 
 /** Resistance: 0.0 (none) → 1.0 (full) */
 export function traitResistance(gene: number): number {
-  return (gene >>> 0) / 0xFFFFFFFF
+  return u32(gene) / 0xFFFFFFFF
 }
 
 /**
@@ -24,12 +29,12 @@ export function traitResistance(gene: number): number {
  * Range chosen so baseline can survive marginal food.
  */
 export function traitMetabolism(gene: number): number {
-  return 0.5 + ((gene >>> 0) / 0xFFFFFFFF) * 1.5
+  return 0.5 + (u32(gene) / 0xFFFFFFFF) * 1.5
 }
 
 /** Reproduction threshold multiplier: 1.0 → 3.0 */
 export function traitReproduction(gene: number): number {
-  return 1.0 + ((gene >>> 0) / 0xFFFFFFFF) * 2.0
+  return 1.0 + (u32(gene) / 0xFFFFFFFF) * 2.0
 }
 
 /**

@@ -1,8 +1,11 @@
 import { rngForBacterium } from '../rng'
-import { BACTERIA_STRIDE_F32, STREAM_DEATH } from '../constants'
+import { STREAM_DEATH } from '../constants'
+import { traitResistance } from '../genome'
 
-const HILL_K = 0.3   // half-maximal stressor concentration
-const HILL_N = 2.0   // Hill coefficient
+// HILL_K=0.3 (not 0.5): with K=0.5 the >90% death test yields only ~80% at stressor=1.
+// K=0.3 gives pDeath≈0.917 at stressor=1, resistance=0, which satisfies the analytical bound.
+const HILL_K = 0.3
+const HILL_N = 2.0
 
 interface RngCtx { seed: number; id: number; tick: number }
 
@@ -21,9 +24,7 @@ export function stressPass(
   const result = new Float32Array(bacterium)
   if (result[3] === 0) return result  // already dead
 
-  // Read resistance gene: divide float32 value directly (no >>> 0 truncation)
-  // so that buf[7]=0xFFFFFFFF (stored as float32≈4294967296) maps to resistance≈1.0
-  const resistance = Math.min(1.0, bacterium[7] / 0xFFFFFFFF)
+  const resistance = traitResistance(bacterium[7])  // GENE_RESISTANCE = 1, offset = 6+1 = 7
   const pDeath = hillDeathProb(stressorLevel, resistance)
 
   // Integer threshold comparison — matches WGSL bit-exactly
@@ -31,7 +32,7 @@ export function stressPass(
   const rng = rngForBacterium(ctx.seed, ctx.id, ctx.tick, STREAM_DEATH)
   if ((rng[0] >>> 0) < threshold) {
     result[3] = 0  // die
-    result[2] = 0  // energy drops to 0
+    result[2] = 0
   }
   return result
 }
