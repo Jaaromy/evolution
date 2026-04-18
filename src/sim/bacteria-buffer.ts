@@ -17,7 +17,7 @@ export function createBacteriaBuffers(ctx: GpuContext, capacity = MAX_BACTERIA):
   let next    = ctx.device.createBuffer({ size, usage, label: 'bacteria-b' })
   const birthEvents = ctx.device.createBuffer({
     size: 1024 * 16,  // up to 1024 birth events × 16 bytes each
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     label: 'birth-events',
   })
   const countBuffer = ctx.device.createBuffer({
@@ -31,7 +31,9 @@ export function createBacteriaBuffers(ctx: GpuContext, capacity = MAX_BACTERIA):
     label: 'bacteria-read',
   })
   return {
-    a: current, b: next, birthEvents, countBuffer, read,
+    get a() { return current },
+    get b() { return next },
+    birthEvents, countBuffer, read,
     swap() { [current, next] = [next, current] },
   }
 }
