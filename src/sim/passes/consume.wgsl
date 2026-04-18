@@ -7,24 +7,6 @@
 // shared grid with atomic contention; for the single-bacterium parity test
 // there is no contention so no atomics are needed.
 
-const PHILOX_M0: u32 = 0xD2511F53u;
-const PHILOX_M1: u32 = 0xCD9E8D57u;
-const PHILOX_W0: u32 = 0x9E3779B9u;
-const PHILOX_W1: u32 = 0xBB67AE85u;
-
-fn mulhi32(a: u32, b: u32) -> u32 {
-  let a_lo = a & 0xFFFFu;
-  let a_hi = a >> 16u;
-  let b_lo = b & 0xFFFFu;
-  let b_hi = b >> 16u;
-  let lo_lo = a_lo * b_lo;
-  let lo_hi = a_lo * b_hi;
-  let hi_lo = a_hi * b_lo;
-  let hi_hi = a_hi * b_hi;
-  let mid = (lo_lo >> 16u) + (lo_hi & 0xFFFFu) + (hi_lo & 0xFFFFu);
-  return hi_hi + (lo_hi >> 16u) + (hi_lo >> 16u) + (mid >> 16u);
-}
-
 // Genome trait decoders
 const GENE_METABOLISM: u32 = 2u;
 

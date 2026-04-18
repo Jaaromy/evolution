@@ -66,9 +66,11 @@ fn main(
 
   // Total alive count written by thread 0
   if (local_idx == 0u) {
-    // inclusive sum of last element
-    let total = scan[min(count, WG_SIZE) - 1u];
-    out_count[0] = total;
+    if (count == 0u) {
+      out_count[0] = 0u;
+    } else {
+      out_count[0] = scan[min(count, WG_SIZE) - 1u];
+    }
   }
 
   // Scatter live bacteria

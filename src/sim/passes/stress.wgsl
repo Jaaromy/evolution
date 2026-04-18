@@ -100,8 +100,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     pDeath = (sn / (kn + sn)) * (1.0 - resistance);
   }
 
-  // Integer threshold comparison — bit-exact with CPU reference
-  let threshold = u32(pDeath * 4294967295.0);
+  // Integer threshold comparison — bit-exact with CPU reference.
+  // +0.5 before truncation replicates Math.round() used in stress.ts.
+  let threshold = u32(pDeath * 4294967295.0 + 0.5);
   let rng = rngForBacterium(uniforms.seed, idx, uniforms.tick, STREAM_DEATH);
   if (rng.x < threshold) {
     bac_out[base + 3u] = 0.0;  // die

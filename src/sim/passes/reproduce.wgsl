@@ -122,7 +122,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   // Mutate genome for child
   let rng = rngForBacterium(uniforms.seed, idx, uniforms.tick, STREAM_MUTATE);
-  let mutThreshold = u32(uniforms.mutationRate * 4294967295.0);
+  // +0.5 replicates Math.round() from genome.ts mutateGenome for bit-exact parity.
+  let mutThreshold = u32(uniforms.mutationRate * 4294967295.0 + 0.5);
 
   for (var i: u32 = 0u; i < GENOME_SIZE; i++) {
     let geneSlot = base + 6u + i;
