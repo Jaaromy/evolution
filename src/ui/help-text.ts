@@ -7,7 +7,7 @@ export const HELP = {
   shannonDiversity:  'Measure of genetic variety (0 = uniform clone, 1 = maximally diverse)',
   dominantGenome:    'Hash of the most common genome in the current sample',
   population:        'Total live bacteria count',
-  phylogeny:         'Evolutionary lineage tree — wired up after GPU integration',
+  phylogeny:         'Lineage tree of bacteria. Branches coloured by selected trait gene value. Mixed prune retains oldest and newest lineages.',
 }
 
 export const LABELS = {
