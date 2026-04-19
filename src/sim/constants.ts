@@ -16,3 +16,5 @@ export const STREAM_MOVE = 0
 export const STREAM_DEATH = 1
 export const STREAM_MUTATE = 2
 export const STREAM_REPRODUCE = 3
+
+export const MAX_BIRTHS_PER_TICK = 1024
