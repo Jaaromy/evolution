@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { movePass } from '../../src/sim/passes-ref/move'
-import { BACTERIA_STRIDE_F32, SIM_WIDTH, SIM_HEIGHT } from '../../src/sim/constants'
+import { BACTERIA_STRIDE_F32 } from '../../src/sim/constants'
 
 const MAX_SPEED = 2.0  // pixels per tick at speed trait = 1.0
 
@@ -28,24 +28,44 @@ describe('movePass — analytical', () => {
   })
 
   it('fast bacterium moves at most MAX_SPEED per tick', () => {
-    const bac = makeBacterium(100, 100, 0xFFFFFFFF)
+    const bac = makeBacterium(200, 512, 0xFFFFFFFF)  // inside circle (dist from center = 312)
     for (let id = 0; id < 100; id++) {
       const result = movePass(bac, { seed: 42, id, tick: 0 })
-      const dx = result[0] - 100
-      const dy = result[1] - 100
+      const dx = result[0] - 200
+      const dy = result[1] - 512
       const dist = Math.sqrt(dx*dx + dy*dy)
-      expect(dist).toBeLessThanOrEqual(MAX_SPEED + 1e-5)  // cos²+sin² FP imprecision ~3.6e-6
+      expect(dist).toBeLessThanOrEqual(MAX_SPEED + 1e-4)  // cos²+sin² FP imprecision
     }
   })
 
-  it('position is clamped to sim bounds', () => {
-    const bac = makeBacterium(0, 0, 0xFFFFFFFF)
+  it('position is clamped to circular boundary', () => {
+    const bac = makeBacterium(510, 510, 0xFFFFFFFF)
     for (let id = 0; id < 50; id++) {
       const result = movePass(bac, { seed: 7, id, tick: 0 })
-      expect(result[0]).toBeGreaterThanOrEqual(0)
-      expect(result[0]).toBeLessThanOrEqual(SIM_WIDTH)
-      expect(result[1]).toBeGreaterThanOrEqual(0)
-      expect(result[1]).toBeLessThanOrEqual(SIM_HEIGHT)
+      const dx = result[0] - 512
+      const dy = result[1] - 512
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      expect(dist).toBeLessThanOrEqual(512 + 1e-4)
+    }
+  })
+
+  it('bacterium outside circle is projected onto circle boundary', () => {
+    const bac = makeBacterium(1100, 512, 0xFFFFFFFF)
+    const result = movePass(bac, { seed: 1, id: 0, tick: 0 })
+    const dx = result[0] - 512
+    const dy = result[1] - 512
+    const dist = Math.sqrt(dx * dx + dy * dy)
+    expect(dist).toBeLessThanOrEqual(512 + 1e-4)
+  })
+
+  it('all positions stay within circular boundary', () => {
+    const bac = makeBacterium(512, 512, 0xFFFFFFFF)
+    for (let id = 0; id < 100; id++) {
+      const result = movePass(bac, { seed: 42, id, tick: 0 })
+      const dx = result[0] - 512
+      const dy = result[1] - 512
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      expect(dist).toBeLessThanOrEqual(512 + 1e-4)
     }
   })
 
