@@ -63,11 +63,12 @@ struct Uniforms {
 @group(0) @binding(1) var<storage, read_write> bac_out:  array<f32>;
 @group(0) @binding(2) var<uniform>             uniforms: Uniforms;
 
-const STRIDE: u32 = 22u;
-const SIM_W:  f32 = 1024.0;
-const SIM_H:  f32 = 1024.0;
+const STRIDE:    u32 = 22u;
 const MAX_SPEED: f32 = 2.0;
-const PI: f32 = 3.14159265358979323846;
+const PI:        f32 = 3.14159265358979323846;
+
+const DISH_CENTER: vec2<f32> = vec2<f32>(512.0, 512.0);
+const DISH_RADIUS: f32       = 512.0;
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -76,26 +77,33 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
   let base = idx * STRIDE;
 
-  // Copy all fields to output first
   for (var i: u32 = 0u; i < STRIDE; i++) {
     bac_out[base + i] = bac_in[base + i];
   }
 
-  // alive is stored as 0.0 or 1.0 (plain float, not bit-packed)
   let alive = bac_in[base + 3u];
   if (alive == 0.0) { return; }
 
-  // Genome genes are stored as integer-valued floats (u32 value written into f32 slot).
-  // Use u32() conversion (not bitcast) to match the JS >>> 0 path in the CPU reference.
-  let speedGene = u32(bac_in[base + 6u]);  // GENE_SPEED = 0, offset 6+0
+  let speedGene = u32(bac_in[base + 6u]);
   let speed = traitSpeed(speedGene) * MAX_SPEED;
   if (speed == 0.0) { return; }
 
-  let rng = rngForBacterium(uniforms.seed, idx, uniforms.tick, 0u);  // STREAM_MOVE=0
+  let rng   = rngForBacterium(uniforms.seed, idx, uniforms.tick, 0u);
+  // Map rng.x to angle [0, 2π)
   let angle = (f32(rng.x) / f32(0xFFFFFFFFu)) * 2.0 * PI;
 
-  let px = bac_in[base + 0u];
-  let py = bac_in[base + 1u];
-  bac_out[base + 0u] = clamp(px + cos(angle) * speed, 0.0, SIM_W);
-  bac_out[base + 1u] = clamp(py + sin(angle) * speed, 0.0, SIM_H);
+  let newPos = vec2<f32>(
+    bac_in[base + 0u] + cos(angle) * speed,
+    bac_in[base + 1u] + sin(angle) * speed,
+  );
+  let delta = newPos - DISH_CENTER;
+  let dist  = length(delta);
+  if (dist > DISH_RADIUS) {
+    let clamped = DISH_CENTER + normalize(delta) * DISH_RADIUS;
+    bac_out[base + 0u] = clamped.x;
+    bac_out[base + 1u] = clamped.y;
+  } else {
+    bac_out[base + 0u] = newPos.x;
+    bac_out[base + 1u] = newPos.y;
+  }
 }
