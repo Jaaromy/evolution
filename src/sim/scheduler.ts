@@ -8,6 +8,7 @@ import { StressPass } from './passes/stress-pass'
 import { ReproducePass } from './passes/reproduce-pass'
 import { CompactPass } from './passes/compact-pass'
 import { StatsCollector } from './stats'
+import { PhylogenyTracker } from './phylogeny'
 import { useSimStore } from '../state/store'
 
 export interface SchedulerConfig {
@@ -17,6 +18,8 @@ export interface SchedulerConfig {
   stressor: number
   mutationRate: number
 }
+
+const BIRTH_EVENT_BYTES = MAX_BIRTHS_PER_TICK * 6 * 4  // 24KB
 
 export class Scheduler {
   private tick  = 0
@@ -29,14 +32,18 @@ export class Scheduler {
   private compactUniformsBuf!:   GPUBuffer
   private counterBuf!:           GPUBuffer
   private countStaging!:         GPUBuffer
+  private birthCountStaging!:    GPUBuffer
+  private birthEventsBuf!:       GPUBuffer
+  private birthEventsStaging!:   GPUBuffer
   private foodBuf!:              GPUBuffer
 
-  private movePass      = new MovePass()
-  private consumePass   = new ConsumePass()
-  private stressPass    = new StressPass()
-  private reproducePass = new ReproducePass()
-  private compactPass   = new CompactPass()
-  private stats!:       StatsCollector
+  private movePass       = new MovePass()
+  private consumePass    = new ConsumePass()
+  private stressPass     = new StressPass()
+  private reproducePass  = new ReproducePass()
+  private compactPass    = new CompactPass()
+  private stats!:        StatsCollector
+  private phylogeny      = new PhylogenyTracker({ maxLeaves: 64 })
 
   private stepPending = false
   private tickAccum   = 0
@@ -47,7 +54,7 @@ export class Scheduler {
     config: Partial<SchedulerConfig> = {},
   ) {
     this.config = {
-      seed: 42, speed: 1, paused: false, stressor: 0, mutationRate: 0.001,  // 0–1 probability per reproduction
+      seed: 42, speed: 1, paused: false, stressor: 0, mutationRate: 0.001,
       ...config,
     }
   }
@@ -73,6 +80,17 @@ export class Scheduler {
     })
     this.countStaging = device.createBuffer({
       size: 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    })
+    this.birthCountStaging = device.createBuffer({
+      size: 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    })
+    this.birthEventsBuf = device.createBuffer({
+      size: BIRTH_EVENT_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    })
+    this.birthEventsStaging = device.createBuffer({
+      size: BIRTH_EVENT_BYTES,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     })
 
     const foodData = new Float32Array(MAX_BACTERIA).fill(1.0)
@@ -145,18 +163,39 @@ export class Scheduler {
     enc.clearBuffer(this.bacteria.a, count * BACTERIA_STRIDE_BYTES, MAX_BIRTHS_PER_TICK * BACTERIA_STRIDE_BYTES)
 
     this.stressPass.run(enc, this.bacteria.a, this.bacteria.b, this.stressUniformsBuf, count)
-    this.reproducePass.run(enc, this.bacteria.b, this.bacteria.a, this.reproduceUniformsBuf, this.counterBuf, count)
+    this.reproducePass.run(enc, this.bacteria.b, this.bacteria.a, this.reproduceUniformsBuf, this.counterBuf, this.birthEventsBuf, count)
+
+    // Capture reproduce counter (= count + childCount) before clearing for compact
+    enc.copyBufferToBuffer(this.counterBuf, 0, this.birthCountStaging, 0, 4)
 
     enc.clearBuffer(this.counterBuf)
     this.compactPass.run(enc, this.bacteria.a, this.bacteria.b, this.compactUniformsBuf, this.counterBuf, compactCount)
 
     enc.copyBufferToBuffer(this.counterBuf, 0, this.countStaging, 0, 4)
+    enc.copyBufferToBuffer(this.birthEventsBuf, 0, this.birthEventsStaging, 0, BIRTH_EVENT_BYTES)
+
     device.queue.submit([enc.finish()])
 
-    await this.countStaging.mapAsync(GPUMapMode.READ)
-    this.count = new Uint32Array(this.countStaging.getMappedRange())[0]
-    this.countStaging.unmap()
+    await Promise.all([
+      this.countStaging.mapAsync(GPUMapMode.READ),
+      this.birthCountStaging.mapAsync(GPUMapMode.READ),
+      this.birthEventsStaging.mapAsync(GPUMapMode.READ),
+    ])
 
+    const newCount        = new Uint32Array(this.countStaging.getMappedRange())[0]
+    const birthCountRaw   = new Uint32Array(this.birthCountStaging.getMappedRange())[0]
+    const childCount      = Math.min(Math.max(0, birthCountRaw - count), MAX_BIRTHS_PER_TICK)
+
+    if (childCount > 0) {
+      const raw = this.birthEventsStaging.getMappedRange(0, childCount * 6 * 4)
+      this.phylogeny.addBirthBatch(new Uint32Array(raw.slice(0)), childCount, this.tick)
+    }
+
+    this.countStaging.unmap()
+    this.birthCountStaging.unmap()
+    this.birthEventsStaging.unmap()
+
+    this.count = newCount
     this.bacteria.swap()
     this.tick++
 
@@ -165,6 +204,7 @@ export class Scheduler {
         .requestSnapshot(this.tick, this.bacteria.a, this.count)
         .then(s => useSimStore.getState().setStats(s))
         .catch(() => {})
+      useSimStore.getState().setPhylogeny(this.phylogeny.getTree())
     }
   }
 
@@ -174,6 +214,7 @@ export class Scheduler {
     this.tick      = 0
     this.count     = INITIAL_BACTERIA_COUNT
     this.tickAccum = 0
+    this.phylogeny = new PhylogenyTracker({ maxLeaves: 64 })
     seedBacteria(this.ctx.device, this.bacteria.a, INITIAL_BACTERIA_COUNT, this.config.seed)
   }
 
