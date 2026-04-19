@@ -1,4 +1,5 @@
 import { useSimStore } from '../state/store'
+import { HELP } from './help-text'
 
 export function TimeBar() {
   const { paused, speed, tick, setPaused, setSpeed } = useSimStore()
@@ -6,8 +7,8 @@ export function TimeBar() {
     <div style={{ fontFamily: 'monospace', padding: '8px', background: '#111', borderRadius: 4 }}>
       <div>Tick: {tick.toLocaleString()}</div>
       <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <button onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
-        <label>
+        <button title={HELP.playPause} onClick={() => setPaused(!paused)}>{paused ? '▶' : '⏸'}</button>
+        <label title={HELP.speed}>
           Speed
           <input
             type="range" min={0.1} max={100} step={0.1} value={speed}

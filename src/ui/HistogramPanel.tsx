@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as d3 from 'd3'
 import { useSimStore } from '../state/store'
+import { HELP } from './help-text'
 
 const W = 280, H = 80, MARGIN = { top: 4, right: 4, bottom: 16, left: 24 }
 
@@ -30,7 +31,7 @@ export function HistogramPanel() {
   }, [stats])
 
   return (
-    <div style={{ background: '#111', borderRadius: 4, padding: 4 }}>
+    <div title={HELP.histogram} style={{ background: '#111', borderRadius: 4, padding: 4 }}>
       <div style={{ fontSize: 10, color: '#888', marginLeft: MARGIN.left }}>Resistance distribution</div>
       <svg ref={svgRef} width={W} height={H} />
     </div>

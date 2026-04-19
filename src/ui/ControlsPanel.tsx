@@ -1,16 +1,23 @@
-import { useControls } from 'leva'
 import { useSimStore } from '../state/store'
-import { useEffect } from 'react'
+import { HELP } from './help-text'
 
 export function ControlsPanel() {
-  const setParam = useSimStore(s => s.setParam)
-  const values = useControls({
-    mutationRate:      { value: 0.001, min: 0, max: 1, step: 0.001 },
-    stressorStrength:  { value: 0,     min: 0, max: 1,    step: 0.01   },
-  })
-  useEffect(() => {
-    setParam('mutationRate', values.mutationRate)
-    setParam('stressorStrength', values.stressorStrength)
-  }, [values.mutationRate, values.stressorStrength])
-  return null  // Leva renders its own panel
+  const mutationRate     = useSimStore(s => s.params.mutationRate)
+  const stressorStrength = useSimStore(s => s.params.stressorStrength)
+  const setParam         = useSimStore(s => s.setParam)
+
+  return (
+    <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <label title={HELP.mutationRate} style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12 }}>
+        <span>Mutation Rate: {mutationRate.toFixed(3)}</span>
+        <input type="range" min={0} max={1} step={0.001} value={mutationRate}
+          onChange={e => setParam('mutationRate', parseFloat(e.target.value))} />
+      </label>
+      <label title={HELP.stressorStrength} style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12 }}>
+        <span>Stressor Strength: {stressorStrength.toFixed(2)}</span>
+        <input type="range" min={0} max={1} step={0.01} value={stressorStrength}
+          onChange={e => setParam('stressorStrength', parseFloat(e.target.value))} />
+      </label>
+    </div>
+  )
 }

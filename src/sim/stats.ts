@@ -27,12 +27,15 @@ export class StatsCollector {
     this.device.queue.submit([enc.finish()])
 
     await this.readBuf.mapAsync(GPUMapMode.READ, 0, copySize)
-    const view = new Float32Array(this.readBuf.getMappedRange(0, copySize))
+    const mapped = this.readBuf.getMappedRange(0, copySize)
+    const view   = new Float32Array(mapped)
+    const u32    = new Uint32Array(mapped)
 
     const speedHist      = new Array<number>(HIST_BUCKETS).fill(0)
     const resistanceHist = new Array<number>(HIST_BUCKETS).fill(0)
     const metabolismHist = new Array<number>(HIST_BUCKETS).fill(0)
     let alive = 0
+    const genomeCounts = new Map<number, number>()
 
     for (let i = 0; i < sampleN; i++) {
       const base = i * BACTERIA_STRIDE_F32
@@ -44,6 +47,10 @@ export class StatsCollector {
       speedHist[Math.floor(speed      / 0x100000000 * HIST_BUCKETS)]++
       resistanceHist[Math.floor(resistance / 0x100000000 * HIST_BUCKETS)]++
       metabolismHist[Math.floor(metabolism / 0x100000000 * HIST_BUCKETS)]++
+
+      let h = 0
+      for (let w = 6; w < 22; w++) h = (Math.imul(h ^ u32[base + w], 0x9e3779b9)) >>> 0
+      genomeCounts.set(h, (genomeCounts.get(h) ?? 0) + 1)
     }
 
     this.readBuf.unmap()
@@ -52,12 +59,18 @@ export class StatsCollector {
       ? 1 - resistanceHist.reduce((s, v) => s + (v / alive) ** 2, 0)
       : 0
 
+    let dominantGenomeHash = 0
+    let maxCount = 0
+    for (const [hash, count] of genomeCounts) {
+      if (count > maxCount) { maxCount = count; dominantGenomeHash = hash }
+    }
+
     return {
       tick,
       populationCount,
       traitHistograms: { speed: speedHist, resistance: resistanceHist, metabolism: metabolismHist },
       diversityIndex: diversity,
-      dominantGenomeHash: 0,
+      dominantGenomeHash,
     }
   }
 }
