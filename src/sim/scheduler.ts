@@ -1,6 +1,6 @@
 import type { GpuContext } from './gpu-context'
 import type { BacteriaBuffers } from './bacteria-buffer'
-import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK, INITIAL_BACTERIA_COUNT, MS_PER_SECOND, STATS_INTERVAL_TICKS } from './constants'
+import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK, INITIAL_BACTERIA_COUNT, MS_PER_SECOND, STATS_INTERVAL_TICKS, PHYLOGENY_INTERVAL_TICKS } from './constants'
 import { seedBacteria } from './seed'
 import { MovePass } from './passes/move-pass'
 import { ConsumePass } from './passes/consume-pass'
@@ -86,7 +86,7 @@ export class Scheduler {
     })
     this.birthEventsBuf = device.createBuffer({
       size: BIRTH_EVENT_BYTES,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     })
     this.birthEventsStaging = device.createBuffer({
       size: BIRTH_EVENT_BYTES,
@@ -156,6 +156,7 @@ export class Scheduler {
     device.queue.writeBuffer(this.counterBuf, 0, new Uint32Array([count]))
 
     const enc = device.createCommandEncoder()
+    enc.clearBuffer(this.birthEventsBuf)
 
     this.movePass.run(enc, this.bacteria.a, this.bacteria.b, this.baseUniformsBuf, count)
     this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, count)
@@ -204,6 +205,8 @@ export class Scheduler {
         .requestSnapshot(this.tick, this.bacteria.a, this.count)
         .then(s => useSimStore.getState().setStats(s))
         .catch(() => {})
+    }
+    if (this.tick % PHYLOGENY_INTERVAL_TICKS === 0 && this.count > 0) {
       useSimStore.getState().setPhylogeny(this.phylogeny.getTree())
     }
   }

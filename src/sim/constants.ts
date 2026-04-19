@@ -24,6 +24,7 @@ export const MAX_BIRTHS_PER_TICK = 1024
 export const INITIAL_BACTERIA_COUNT = 1024
 export const MS_PER_SECOND          = 1000
 export const STATS_INTERVAL_TICKS   = 60
+export const PHYLOGENY_INTERVAL_TICKS = 60
 export const U32_MAX                = 0xFFFFFFFF
 export const GENOME_HASH_MULTIPLIER = 0x9e3779b9
 
