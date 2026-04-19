@@ -1,4 +1,4 @@
-import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES } from './constants'
+import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES, U32_MAX, GENOME_HASH_MULTIPLIER } from './constants'
 
 const SAMPLE_SIZE  = 64
 const HIST_BUCKETS = 16
@@ -41,15 +41,15 @@ export class StatsCollector {
       const base = i * BACTERIA_STRIDE_F32
       if (view[base + 3] === 0) continue
       alive++
-      const speed      = Math.min(view[base + 6], 4294967295) >>> 0
-      const resistance = Math.min(view[base + 7], 4294967295) >>> 0
-      const metabolism = Math.min(view[base + 8], 4294967295) >>> 0
+      const speed      = Math.min(view[base + 6], U32_MAX) >>> 0
+      const resistance = Math.min(view[base + 7], U32_MAX) >>> 0
+      const metabolism = Math.min(view[base + 8], U32_MAX) >>> 0
       speedHist[Math.floor(speed      / 0x100000000 * HIST_BUCKETS)]++
       resistanceHist[Math.floor(resistance / 0x100000000 * HIST_BUCKETS)]++
       metabolismHist[Math.floor(metabolism / 0x100000000 * HIST_BUCKETS)]++
 
       let h = 0
-      for (let w = 6; w < 22; w++) h = (Math.imul(h ^ u32[base + w], 0x9e3779b9)) >>> 0
+      for (let w = 6; w < 22; w++) h = (Math.imul(h ^ u32[base + w], GENOME_HASH_MULTIPLIER)) >>> 0
       genomeCounts.set(h, (genomeCounts.get(h) ?? 0) + 1)
     }
 

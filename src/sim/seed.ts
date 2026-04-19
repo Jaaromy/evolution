@@ -1,4 +1,4 @@
-import { BACTERIA_STRIDE_F32, SIM_WIDTH, SIM_HEIGHT } from './constants'
+import { BACTERIA_STRIDE_F32, GENOME_WORDS, SIM_WIDTH, SIM_HEIGHT } from './constants'
 
 const INITIAL_ENERGY = 100.0
 const INITIAL_FOOD   = 200.0  // food reserve per bacterium (slot 22)
@@ -27,7 +27,7 @@ export function buildSeedData(count: number, seed: number): Float32Array {
     data[base + 3] = 1                                    // alive
     data[base + 22] = INITIAL_FOOD                        // food_reserve
     // genome words [6..21]: random initial genomes
-    for (let g = 0; g < 16; g++) {
+    for (let g = 0; g < GENOME_WORDS; g++) {
       data[base + 6 + g] = rng()
     }
   }

@@ -1,6 +1,6 @@
 import type { GpuContext } from './gpu-context'
 import type { BacteriaBuffers } from './bacteria-buffer'
-import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK } from './constants'
+import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK, INITIAL_BACTERIA_COUNT, MS_PER_SECOND, STATS_INTERVAL_TICKS } from './constants'
 import { seedBacteria } from './seed'
 import { MovePass } from './passes/move-pass'
 import { ConsumePass } from './passes/consume-pass'
@@ -52,7 +52,7 @@ export class Scheduler {
     }
   }
 
-  async init(initialCount = 1024): Promise<void> {
+  async init(initialCount = INITIAL_BACTERIA_COUNT): Promise<void> {
     const device = this.ctx.device
     this.count = initialCount
 
@@ -95,7 +95,7 @@ export class Scheduler {
 
   step(dtMs: number): void {
     if (this.config.paused || this.stepPending || this.count === 0) return
-    this.tickAccum += this.config.speed * dtMs / 1000
+    this.tickAccum += this.config.speed * dtMs / MS_PER_SECOND
     const ticksToRun = Math.floor(this.tickAccum)
     if (ticksToRun === 0) return
     this.tickAccum -= ticksToRun
@@ -160,7 +160,7 @@ export class Scheduler {
     this.bacteria.swap()
     this.tick++
 
-    if (this.tick % 60 === 0 && this.count > 0) {
+    if (this.tick % STATS_INTERVAL_TICKS === 0 && this.count > 0) {
       this.stats
         .requestSnapshot(this.tick, this.bacteria.a, this.count)
         .then(s => useSimStore.getState().setStats(s))
@@ -172,9 +172,9 @@ export class Scheduler {
     if (this.stepPending) return
     if (seed !== undefined) this.config.seed = seed
     this.tick      = 0
-    this.count     = 1024
+    this.count     = INITIAL_BACTERIA_COUNT
     this.tickAccum = 0
-    seedBacteria(this.ctx.device, this.bacteria.a, 1024, this.config.seed)
+    seedBacteria(this.ctx.device, this.bacteria.a, INITIAL_BACTERIA_COUNT, this.config.seed)
   }
 
   getTick():  number { return this.tick }

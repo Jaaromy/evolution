@@ -20,6 +20,12 @@ export const STREAM_REPRODUCE = 3
 
 export const MAX_BIRTHS_PER_TICK = 1024
 
+export const INITIAL_BACTERIA_COUNT = 1024
+export const MS_PER_SECOND          = 1000
+export const STATS_INTERVAL_TICKS   = 60
+export const U32_MAX                = 0xFFFFFFFF
+export const GENOME_HASH_MULTIPLIER = 0x9e3779b9
+
 // Dish geometry — circular boundary in cell coordinates.
 // IMPORTANT: DISH_CENTER_X/Y and DISH_RADIUS are hardcoded in move.wgsl (WGSL can't import TS).
 // If these change, update DISH_CENTER and DISH_RADIUS in src/sim/passes/move.wgsl to match.

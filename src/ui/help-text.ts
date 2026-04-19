@@ -9,3 +9,17 @@ export const HELP = {
   population:        'Total live bacteria count',
   phylogeny:         'Evolutionary lineage tree — wired up after GPU integration',
 }
+
+export const LABELS = {
+  tick:                  'Tick:',
+  play:                  '▶',
+  pause:                 '⏸',
+  speed:                 'Speed',
+  mutationRate:          'Mutation Rate:',
+  stressorStrength:      'Stressor Strength:',
+  resistanceDistribution:'Resistance distribution',
+  shannonDiversity:      'Shannon diversity:',
+  dominantGenome:        'Dominant genome:',
+  population:            'Population:',
+  phylogenyPlaceholder:  'Phylogeny panel — wired up after GPU integration',
+}
