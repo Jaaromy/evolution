@@ -1,48 +1,178 @@
 import type { GpuContext } from './gpu-context'
 import type { BacteriaBuffers } from './bacteria-buffer'
+import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK } from './constants'
+import { seedBacteria } from './seed'
+import { MovePass } from './passes/move-pass'
+import { ConsumePass } from './passes/consume-pass'
+import { StressPass } from './passes/stress-pass'
+import { ReproducePass } from './passes/reproduce-pass'
+import { CompactPass } from './passes/compact-pass'
+import { StatsCollector } from './stats'
+import { useSimStore } from '../state/store'
 
 export interface SchedulerConfig {
   seed: number
-  speed: number   // ticks per real-time second
+  speed: number
   paused: boolean
+  stressor: number
+  mutationRate: number
 }
 
 export class Scheduler {
-  private tick = 0
+  private tick  = 0
+  private count = 0
   public config: SchedulerConfig
+
+  private baseUniformsBuf!:      GPUBuffer
+  private stressUniformsBuf!:    GPUBuffer
+  private reproduceUniformsBuf!: GPUBuffer
+  private compactUniformsBuf!:   GPUBuffer
+  private counterBuf!:           GPUBuffer
+  private countStaging!:         GPUBuffer
+  private foodBuf!:              GPUBuffer
+
+  private movePass      = new MovePass()
+  private consumePass   = new ConsumePass()
+  private stressPass    = new StressPass()
+  private reproducePass = new ReproducePass()
+  private compactPass   = new CompactPass()
+  private stats!:       StatsCollector
+
+  private stepPending = false
 
   constructor(
     private ctx: GpuContext,
     private bacteria: BacteriaBuffers,
     config: Partial<SchedulerConfig> = {},
   ) {
-    this.config = { seed: 42, speed: 1, paused: false, ...config }
-  }
-
-  /** Advance simulation by dtMs real-time milliseconds. */
-  step(dtMs: number): void {
-    if (this.config.paused) return
-    const ticksToRun = Math.floor(this.config.speed * dtMs / 1000)
-    for (let i = 0; i < ticksToRun; i++) {
-      this.runTick()
+    this.config = {
+      seed: 42, speed: 1, paused: false, stressor: 0, mutationRate: 0.001,
+      ...config,
     }
   }
 
-  stepOnce(): void {
-    this.runTick()
+  async init(initialCount = 1024): Promise<void> {
+    const device = this.ctx.device
+    this.count = initialCount
+
+    this.baseUniformsBuf = device.createBuffer({
+      size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.stressUniformsBuf = device.createBuffer({
+      size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.reproduceUniformsBuf = device.createBuffer({
+      size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.compactUniformsBuf = device.createBuffer({
+      size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.counterBuf = device.createBuffer({
+      size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    })
+    this.countStaging = device.createBuffer({
+      size: 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    })
+
+    const foodData = new Float32Array(MAX_BACTERIA).fill(1.0)
+    this.foodBuf = device.createBuffer({
+      size: foodData.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    device.queue.writeBuffer(this.foodBuf, 0, foodData)
+
+    this.stats = new StatsCollector(device, this.bacteria.read)
+
+    await Promise.all([
+      this.movePass.init(device),
+      this.consumePass.init(device),
+      this.stressPass.init(device),
+      this.reproducePass.init(device),
+      this.compactPass.init(device),
+    ])
   }
 
-  private runTick(): void {
-    // TODO: dispatch compute passes (move, consume, stress, reproduce, compact)
-    // swap() goes here once passes write to bacteria.b
+  step(dtMs: number): void {
+    if (this.config.paused || this.stepPending || this.count === 0) return
+    const ticksToRun = Math.floor(this.config.speed * dtMs / 1000)
+    if (ticksToRun === 0) return
+    this.stepPending = true
+    this.runTicksAsync(ticksToRun).finally(() => { this.stepPending = false })
+  }
+
+  private async runTicksAsync(n: number): Promise<void> {
+    for (let i = 0; i < n; i++) {
+      await this.runTick()
+    }
+  }
+
+  private async runTick(): Promise<void> {
+    const device = this.ctx.device
+    const { seed, stressor, mutationRate } = this.config
+    const count = this.count
+
+    device.queue.writeBuffer(this.baseUniformsBuf, 0,
+      new Uint32Array([seed, this.tick, count, 0]))
+
+    const stressBuf = new ArrayBuffer(32)
+    const stressU32 = new Uint32Array(stressBuf)
+    const stressF32 = new Float32Array(stressBuf)
+    stressU32[0] = seed; stressU32[1] = this.tick; stressU32[2] = count; stressU32[3] = 0
+    stressF32[4] = stressor
+    device.queue.writeBuffer(this.stressUniformsBuf, 0, stressBuf)
+
+    const repBuf = new ArrayBuffer(32)
+    const repU32 = new Uint32Array(repBuf)
+    const repF32 = new Float32Array(repBuf)
+    repU32[0] = seed; repU32[1] = this.tick; repU32[2] = count; repU32[3] = count
+    repF32[4] = mutationRate
+    device.queue.writeBuffer(this.reproduceUniformsBuf, 0, repBuf)
+
+    const compactCount = count + MAX_BIRTHS_PER_TICK
+    device.queue.writeBuffer(this.compactUniformsBuf, 0,
+      new Uint32Array([seed, this.tick, compactCount, 0]))
+
+    device.queue.writeBuffer(this.counterBuf, 0, new Uint32Array([count]))
+
+    const enc = device.createCommandEncoder()
+
+    this.movePass.run(enc, this.bacteria.a, this.bacteria.b, this.baseUniformsBuf, count)
+    this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, this.foodBuf, count)
+
+    enc.clearBuffer(this.bacteria.a, count * BACTERIA_STRIDE_BYTES, MAX_BIRTHS_PER_TICK * BACTERIA_STRIDE_BYTES)
+
+    this.stressPass.run(enc, this.bacteria.a, this.bacteria.b, this.stressUniformsBuf, count)
+    this.reproducePass.run(enc, this.bacteria.b, this.bacteria.a, this.reproduceUniformsBuf, this.counterBuf, count)
+
+    enc.clearBuffer(this.counterBuf)
+    this.compactPass.run(enc, this.bacteria.a, this.bacteria.b, this.compactUniformsBuf, this.counterBuf, compactCount)
+
+    enc.copyBufferToBuffer(this.counterBuf, 0, this.countStaging, 0, 4)
+    device.queue.submit([enc.finish()])
+
+    await this.countStaging.mapAsync(GPUMapMode.READ)
+    this.count = new Uint32Array(this.countStaging.getMappedRange())[0]
+    this.countStaging.unmap()
+
+    this.bacteria.swap()
     this.tick++
+
+    if (this.tick % 60 === 0 && this.count > 0) {
+      this.stats
+        .requestSnapshot(this.tick, this.bacteria.a, this.count)
+        .then(s => useSimStore.getState().setStats(s))
+        .catch(() => {})
+    }
   }
 
   reset(seed?: number): void {
-    this.tick = 0
+    if (this.stepPending) return
     if (seed !== undefined) this.config.seed = seed
-    // TODO: reinitialize bacteria buffers
+    this.tick  = 0
+    this.count = 1024
+    seedBacteria(this.ctx.device, this.bacteria.a, 1024, this.config.seed)
   }
 
-  getTick(): number { return this.tick }
+  getTick():  number { return this.tick }
+  getCount(): number { return this.count }
 }
