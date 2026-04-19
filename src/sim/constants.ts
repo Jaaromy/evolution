@@ -18,3 +18,8 @@ export const STREAM_MUTATE = 2
 export const STREAM_REPRODUCE = 3
 
 export const MAX_BIRTHS_PER_TICK = 1024
+
+// Dish geometry — circular boundary in cell coordinates
+export const DISH_CENTER_X = SIM_WIDTH / 2 // 512
+export const DISH_CENTER_Y = SIM_HEIGHT / 2 // 512
+export const DISH_RADIUS = SIM_WIDTH / 2 // 512
