@@ -233,3 +233,77 @@ test('move pass skips dead bacteria', async ({ page }) => {
   expect(gpuOut[0]).toBe(bacterium[0])
   expect(gpuOut[1]).toBe(bacterium[1])
 })
+
+test('move pass: analytically-derived position matches GPU output', async ({ page }) => {
+  await page.goto('http://localhost:5173')
+
+  // Precomputed: Philox4x32(ctr=(id=0,tick=7,stream=0,0), key=(seed=12345,0))[0] = 0x968FAA0E
+  // angle = 0x968FAA0E / 0xFFFFFFFF * TAU = 3.6953275317533154
+  // speed = 0x40000000 / 0xFFFFFFFF * 2.0 = 0.5000000001164153
+  const EXPECTED_X = 511.5747167961906
+  const EXPECTED_Y = 255.73706617434416
+  const TOLERANCE = 1e-3
+
+  const bacterium = new Float32Array(BACTERIA_STRIDE_F32)
+  bacterium[0] = 512.0
+  bacterium[1] = 256.0
+  bacterium[3] = 1 // alive
+  bacterium[6] = 0x40000000 // GENE_SPEED
+
+  const uniforms = new Uint32Array([12345, 7, 1, 0])
+  const wgslSrc = MOVE_WGSL
+
+  const gpuResult = await page.evaluate(
+    async ([wgsl, bacArr, uniArr]: [string, number[], number[]]) => {
+      const STRIDE = 22
+      const adapter = await navigator.gpu?.requestAdapter()
+      if (!adapter) return null
+      const device = await adapter.requestDevice()
+
+      const bacData = new Float32Array(bacArr)
+      const uniData = new Uint32Array(uniArr)
+      const byteSize = bacData.byteLength
+
+      const inputBuf = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(inputBuf, 0, bacData)
+      const outputBuf = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
+      const readBuf = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
+      const uniformBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(uniformBuf, 0, uniData)
+
+      const module = device.createShaderModule({ code: wgsl })
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
+      const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: inputBuf } },
+          { binding: 1, resource: { buffer: outputBuf } },
+          { binding: 2, resource: { buffer: uniformBuf } },
+        ],
+      })
+      const enc = device.createCommandEncoder()
+      const pass = enc.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, bindGroup)
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      enc.copyBufferToBuffer(outputBuf, 0, readBuf, 0, byteSize)
+      device.queue.submit([enc.finish()])
+
+      await readBuf.mapAsync(GPUMapMode.READ)
+      const result = Array.from(new Float32Array(readBuf.getMappedRange().slice(0)))
+      readBuf.unmap()
+      return result
+    },
+    [wgslSrc, Array.from(bacterium), Array.from(uniforms)] as [string, number[], number[]],
+  )
+
+  if (gpuResult === null) {
+    test.skip(true, 'WebGPU unavailable')
+    return
+  }
+
+  const out = new Float32Array(gpuResult)
+  expect(Math.abs(out[0] - EXPECTED_X)).toBeLessThan(TOLERANCE)
+  expect(Math.abs(out[1] - EXPECTED_Y)).toBeLessThan(TOLERANCE)
+})
