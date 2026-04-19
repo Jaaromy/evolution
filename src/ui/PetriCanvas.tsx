@@ -6,6 +6,8 @@ import { Scheduler } from '../sim/scheduler'
 import { PetriRenderer } from '../render/petri-renderer'
 import { useSimStore } from '../state/store'
 
+const INITIAL_COUNT = 1024
+
 export function PetriCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { setTick } = useSimStore()
@@ -22,7 +24,8 @@ export function PetriCanvas() {
       if (destroyed) { ctx.device.destroy(); return }
 
       const bacteria = createBacteriaBuffers(ctx)
-      seedBacteria(ctx.device, bacteria.a, 1024, 42)
+      seedBacteria(ctx.device, bacteria.a, INITIAL_COUNT, 42)
+
       const gpuCtx = canvas!.getContext('webgpu')!
       gpuCtx.configure({ device: ctx.device, format: ctx.format })
 
@@ -31,17 +34,21 @@ export function PetriCanvas() {
       if (destroyed) { ctx.device.destroy(); return }
 
       const scheduler = new Scheduler(ctx, bacteria, { seed: 42, speed: 1, paused: false })
+      await scheduler.init(INITIAL_COUNT)
+      if (destroyed) { ctx.device.destroy(); return }
 
       let last = performance.now()
       function frame(now: number) {
         if (destroyed) return
         const dt = now - last; last = now
         const state = useSimStore.getState()
-        scheduler.config.speed = state.speed
-        scheduler.config.paused = state.paused
+        scheduler.config.speed        = state.speed
+        scheduler.config.paused       = state.paused
+        scheduler.config.stressor     = state.params.stressorStrength
+        scheduler.config.mutationRate = state.params.mutationRate
         scheduler.step(dt)
         setTick(scheduler.getTick())
-        renderer.draw(1024)
+        renderer.draw(scheduler.getCount() || INITIAL_COUNT)
         animId = requestAnimationFrame(frame)
       }
       animId = requestAnimationFrame(frame)
