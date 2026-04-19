@@ -2,14 +2,14 @@ interface BirthEvent {
   parentId: number
   childId: number
   tick: number
-  genomeHash: number
+  genes: [number, number, number, number]
 }
 
 export interface PhylogenyNode {
   id: number
   parentId: number
   tick: number
-  genomeHash: number
+  genes: [number, number, number, number]
   children: number[]
 }
 
@@ -19,7 +19,7 @@ export class PhylogenyTracker {
 
   constructor(opts: { maxLeaves: number }) {
     this.maxLeaves = opts.maxLeaves
-    this.nodes.set(0, { id: 0, parentId: -1, tick: 0, genomeHash: 0, children: [] })
+    this.nodes.set(0, { id: 0, parentId: -1, tick: 0, genes: [0, 0, 0, 0], children: [] })
   }
 
   addBirth(event: BirthEvent): void {
@@ -29,10 +29,22 @@ export class PhylogenyTracker {
       id: event.childId,
       parentId: event.parentId,
       tick: event.tick,
-      genomeHash: event.genomeHash,
+      genes: event.genes,
       children: [],
     })
     if (this.nodes.size > this.maxLeaves * 2) this.prune()
+  }
+
+  addBirthBatch(data: Uint32Array, count: number, tick: number): void {
+    for (let i = 0; i < count; i++) {
+      const base = i * 6
+      this.addBirth({
+        parentId: data[base],
+        childId:  data[base + 1],
+        tick,
+        genes: [data[base + 2], data[base + 3], data[base + 4], data[base + 5]],
+      })
+    }
   }
 
   getParent(id: number): number | undefined {
@@ -52,7 +64,7 @@ export class PhylogenyTracker {
     while (this.nodes.get(cur)?.parentId !== -1 && this.nodes.get(cur) !== undefined) {
       cur = this.nodes.get(cur)!.parentId
       d++
-      if (d > 10000) break  // cycle guard
+      if (d > 10000) break
     }
     return d
   }
@@ -62,11 +74,16 @@ export class PhylogenyTracker {
     for (const [id, node] of this.nodes.entries()) {
       if (node.children.length === 0) leaves.push(id)
     }
+    const half = Math.floor(this.maxLeaves / 2)
+    const sorted = [...leaves].sort(
+      (a, b) => (this.nodes.get(a)?.tick ?? 0) - (this.nodes.get(b)?.tick ?? 0)
+    )
+    const keepLeaves = new Set([
+      ...sorted.slice(0, half),    // oldest half
+      ...sorted.slice(-half),      // newest half
+    ])
     const keep = new Set<number>()
-    const sorted = leaves
-      .sort((a, b) => (this.nodes.get(b)?.tick ?? 0) - (this.nodes.get(a)?.tick ?? 0))
-      .slice(0, this.maxLeaves)
-    for (const id of sorted) {
+    for (const id of keepLeaves) {
       let cur: number | undefined = id
       while (cur !== undefined && !keep.has(cur)) {
         keep.add(cur)
@@ -79,7 +96,7 @@ export class PhylogenyTracker {
     }
   }
 
-  getTree(): Map<number, PhylogenyNode> {
-    return this.nodes
+  getTree(): Record<number, PhylogenyNode> {
+    return Object.fromEntries(this.nodes)
   }
 }
