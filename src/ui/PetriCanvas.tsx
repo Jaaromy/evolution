@@ -59,8 +59,15 @@ export function PetriCanvas() {
   }, [])
 
   return (
-    <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{
+        width: 'min(100%, 100vh)',
+        aspectRatio: '1',
+        borderRadius: '50%',
+        overflow: 'hidden',
+      }}>
+        <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+      </div>
     </div>
   )
 }
