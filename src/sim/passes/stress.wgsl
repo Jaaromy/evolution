@@ -33,7 +33,7 @@ fn rngForBacterium(seed: u32, id: u32, tick: u32, stream: u32) -> vec4<u32> {
 fn traitResistance(gene: u32) -> f32 { return f32(gene) / 4294967295.0; }
 
 // Stress pass
-const STRIDE: u32 = 22u;
+const STRIDE: u32 = 23u;
 const HILL_K: f32 = 0.3;
 const HILL_N: f32 = 2.0;
 

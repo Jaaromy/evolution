@@ -15,7 +15,9 @@ fn traitMetabolism(gene: u32) -> f32 { return 0.5 + (f32(gene) / 4294967295.0) *
 // Simulation constants
 const BASE_CONSUME_RATE: f32 = 1.0;
 const ENERGY_PER_FOOD:   f32 = 10.0;
-const STRIDE:            u32 = 22u;
+const METABOLIC_COST:    f32 = 5.0;  // energy drained per tick regardless of food
+const STRIDE:            u32 = 23u;
+const FOOD_SLOT:         u32 = 22u;
 
 struct Uniforms {
   seed:  u32,
@@ -27,7 +29,6 @@ struct Uniforms {
 @group(0) @binding(0) var<storage, read>       bac_in:   array<f32>;
 @group(0) @binding(1) var<storage, read_write> bac_out:  array<f32>;
 @group(0) @binding(2) var<uniform>             uniforms: Uniforms;
-@group(0) @binding(3) var<storage, read>       food_in:  array<f32>;
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -48,9 +49,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let metabolismGene = u32(bac_in[base + 8u]);
   let metabolism = traitMetabolism(metabolismGene);
 
-  let food = food_in[idx];
+  let food = bac_in[base + FOOD_SLOT];
   let desired = BASE_CONSUME_RATE * metabolism;
   let consumed = min(desired, max(0.0, food));
+  bac_out[base + FOOD_SLOT] = max(0.0, food - consumed);
 
-  bac_out[base + 2u] = bac_in[base + 2u] + consumed * ENERGY_PER_FOOD;
+  let newEnergy = bac_in[base + 2u] + consumed * ENERGY_PER_FOOD - METABOLIC_COST;
+  if (newEnergy <= 0.0) {
+    bac_out[base + 2u] = 0.0;
+    bac_out[base + 3u] = 0.0;  // starved — mark dead
+  } else {
+    bac_out[base + 2u] = newEnergy;
+  }
 }

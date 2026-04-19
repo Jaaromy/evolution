@@ -63,7 +63,7 @@ struct Uniforms {
 @group(0) @binding(1) var<storage, read_write> bac_out:  array<f32>;
 @group(0) @binding(2) var<uniform>             uniforms: Uniforms;
 
-const STRIDE:    u32 = 22u;
+const STRIDE:    u32 = 23u;
 const MAX_SPEED: f32 = 2.0;
 const PI:        f32 = 3.14159265358979323846;
 

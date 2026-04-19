@@ -15,7 +15,7 @@ struct VSOut {
   @location(0)       color: vec4<f32>,
 }
 
-const STRIDE: u32 = 22u;
+const STRIDE: u32 = 23u;
 
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VSOut {

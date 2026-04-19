@@ -1,6 +1,7 @@
 import { BACTERIA_STRIDE_F32, SIM_WIDTH, SIM_HEIGHT } from './constants'
 
 const INITIAL_ENERGY = 100.0
+const INITIAL_FOOD   = 200.0  // food reserve per bacterium (slot 22)
 
 // Mulberry32 — fast deterministic 32-bit PRNG
 function mulberry32(seed: number) {
@@ -24,6 +25,7 @@ export function buildSeedData(count: number, seed: number): Float32Array {
     data[base + 1] = (rng() / 0xFFFFFFFF) * SIM_HEIGHT  // y
     data[base + 2] = INITIAL_ENERGY                       // energy
     data[base + 3] = 1                                    // alive
+    data[base + 22] = INITIAL_FOOD                        // food_reserve
     // genome words [6..21]: random initial genomes
     for (let g = 0; g < 16; g++) {
       data[base + 6 + g] = rng()

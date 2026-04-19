@@ -33,7 +33,7 @@ fn rngForBacterium(seed: u32, id: u32, tick: u32, stream: u32) -> vec4<u32> {
 fn traitReproduction(gene: u32) -> f32 { return 1.0 + (f32(gene) / 4294967295.0) * 2.0; }
 
 // Reproduce pass
-const STRIDE:         u32 = 22u;
+const STRIDE:         u32 = 23u;
 const BASE_THRESHOLD: f32 = 200.0;
 const MAX_BIRTHS:     u32 = 1024u;
 
@@ -68,6 +68,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (energy < threshold) { return; }
 
   bacteria_out[base + 2u] = energy * 0.5;
+  bacteria_out[base + 22u] = bacteria_in[base + 22u] * 0.5;  // split food with child
 
   let slot = atomicAdd(&out_count, 1u);
   if (slot - uniforms.count >= MAX_BIRTHS) { return; }
@@ -81,6 +82,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   bacteria_out[cbase + 3u] = 1.0;
   bacteria_out[cbase + 4u] = f32(child_id);
   bacteria_out[cbase + 5u] = bacteria_in[base + 4u];
+  bacteria_out[cbase + 22u] = bacteria_out[base + 22u];  // child gets same food as parent after split
 
   let rng           = rngForBacterium(uniforms.seed, i, uniforms.tick, 2u);
   let mut_threshold = u32(round(uniforms.mutation_rate * 4294967295.0));

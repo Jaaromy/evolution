@@ -10,7 +10,7 @@ import { PhylogenyPanel } from './ui/PhylogenyPanel'
 export default function App() {
   return (
     <WebGpuGate>
-      <div style={{ display: 'flex', height: '100vh', background: '#0a0a0a', color: '#e0e0e0' }}>
+      <div style={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden', background: '#111827', color: '#e0e0e0' }}>
         <PetriCanvas />
         <aside style={{ width: 320, display: 'flex', flexDirection: 'column', gap: 8, padding: 8, overflowY: 'auto' }}>
           <TimeBar />

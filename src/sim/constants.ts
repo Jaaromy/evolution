@@ -8,7 +8,8 @@ const GENOME_SIZE = 16 // must match genome.ts GENOME_SIZE
 export const GENOME_WORDS = GENOME_SIZE
 
 // Bacteria buffer layout in f32-sized slots
-export const BACTERIA_STRIDE_F32 = 6 + GENOME_WORDS // 22
+// slot 0: x, 1: y, 2: energy, 3: alive, 4: id, 5: parent_id, 6-21: genome, 22: food_reserve
+export const BACTERIA_STRIDE_F32 = 6 + GENOME_WORDS + 1 // 23
 export const BACTERIA_STRIDE_BYTES = BACTERIA_STRIDE_F32 * 4 // 88
 
 // RNG stream indices (which stream each pass uses per bacterium)

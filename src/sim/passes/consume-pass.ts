@@ -18,7 +18,6 @@ export class ConsumePass {
     from: GPUBuffer,
     to: GPUBuffer,
     uniformsBuf: GPUBuffer,
-    foodBuf: GPUBuffer,
     count: number,
   ): void {
     const bg = this.device!.createBindGroup({
@@ -27,7 +26,6 @@ export class ConsumePass {
         { binding: 0, resource: { buffer: from } },
         { binding: 1, resource: { buffer: to } },
         { binding: 2, resource: { buffer: uniformsBuf } },
-        { binding: 3, resource: { buffer: foodBuf } },
       ],
     })
     const pass = enc.beginComputePass()

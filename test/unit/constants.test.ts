@@ -6,8 +6,8 @@ describe('bacteria buffer layout', () => {
     expect(BACTERIA_STRIDE_BYTES).toBe(BACTERIA_STRIDE_F32 * 4)
   })
 
-  it('BACTERIA_STRIDE_F32 is 22 (6 header fields + 16 genome words)', () => {
-    expect(BACTERIA_STRIDE_F32).toBe(22)
+  it('BACTERIA_STRIDE_F32 is 23 (6 header fields + 16 genome words + 1 food_reserve)', () => {
+    expect(BACTERIA_STRIDE_F32).toBe(23)
   })
 
   it('GENOME_WORDS is 16', () => {

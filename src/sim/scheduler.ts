@@ -39,6 +39,7 @@ export class Scheduler {
   private stats!:       StatsCollector
 
   private stepPending = false
+  private tickAccum   = 0
 
   constructor(
     private ctx: GpuContext,
@@ -46,7 +47,7 @@ export class Scheduler {
     config: Partial<SchedulerConfig> = {},
   ) {
     this.config = {
-      seed: 42, speed: 1, paused: false, stressor: 0, mutationRate: 0.001,
+      seed: 42, speed: 1, paused: false, stressor: 0, mutationRate: 0.001,  // 0–1 probability per reproduction
       ...config,
     }
   }
@@ -94,8 +95,10 @@ export class Scheduler {
 
   step(dtMs: number): void {
     if (this.config.paused || this.stepPending || this.count === 0) return
-    const ticksToRun = Math.floor(this.config.speed * dtMs / 1000)
+    this.tickAccum += this.config.speed * dtMs / 1000
+    const ticksToRun = Math.floor(this.tickAccum)
     if (ticksToRun === 0) return
+    this.tickAccum -= ticksToRun
     this.stepPending = true
     this.runTicksAsync(ticksToRun).finally(() => { this.stepPending = false })
   }
@@ -137,7 +140,7 @@ export class Scheduler {
     const enc = device.createCommandEncoder()
 
     this.movePass.run(enc, this.bacteria.a, this.bacteria.b, this.baseUniformsBuf, count)
-    this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, this.foodBuf, count)
+    this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, count)
 
     enc.clearBuffer(this.bacteria.a, count * BACTERIA_STRIDE_BYTES, MAX_BIRTHS_PER_TICK * BACTERIA_STRIDE_BYTES)
 
@@ -168,8 +171,9 @@ export class Scheduler {
   reset(seed?: number): void {
     if (this.stepPending) return
     if (seed !== undefined) this.config.seed = seed
-    this.tick  = 0
-    this.count = 1024
+    this.tick      = 0
+    this.count     = 1024
+    this.tickAccum = 0
     seedBacteria(this.ctx.device, this.bacteria.a, 1024, this.config.seed)
   }
 
