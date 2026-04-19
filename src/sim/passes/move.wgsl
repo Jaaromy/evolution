@@ -88,7 +88,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let speed = traitSpeed(speedGene) * MAX_SPEED;
   if (speed == 0.0) { return; }
 
-  let rng   = rngForBacterium(uniforms.seed, idx, uniforms.tick, 0u);
+  let rng   = rngForBacterium(uniforms.seed, idx, uniforms.tick, 0u);  // STREAM_MOVE = 0 (constants.ts)
   // Map rng.x to angle [0, 2π)
   let angle = (f32(rng.x) / f32(0xFFFFFFFFu)) * 2.0 * PI;
 
