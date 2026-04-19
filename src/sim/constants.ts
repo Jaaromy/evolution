@@ -19,7 +19,9 @@ export const STREAM_REPRODUCE = 3
 
 export const MAX_BIRTHS_PER_TICK = 1024
 
-// Dish geometry — circular boundary in cell coordinates
-export const DISH_CENTER_X = SIM_WIDTH / 2 // 512
-export const DISH_CENTER_Y = SIM_HEIGHT / 2 // 512
-export const DISH_RADIUS = SIM_WIDTH / 2 // 512
+// Dish geometry — circular boundary in cell coordinates.
+// IMPORTANT: DISH_CENTER_X/Y and DISH_RADIUS are hardcoded in move.wgsl (WGSL can't import TS).
+// If these change, update DISH_CENTER and DISH_RADIUS in src/sim/passes/move.wgsl to match.
+export const DISH_CENTER_X = SIM_WIDTH  / 2  // 512
+export const DISH_CENTER_Y = SIM_HEIGHT / 2  // 512
+export const DISH_RADIUS   = SIM_WIDTH  / 2  // 512

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES, GENOME_WORDS } from '../../src/sim/constants'
+import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES, GENOME_WORDS, DISH_CENTER_X, DISH_CENTER_Y, DISH_RADIUS } from '../../src/sim/constants'
 
 describe('bacteria buffer layout', () => {
   it('stride is consistent', () => {
@@ -13,4 +13,10 @@ describe('bacteria buffer layout', () => {
   it('GENOME_WORDS is 16', () => {
     expect(GENOME_WORDS).toBe(16)
   })
+})
+
+describe('dish geometry — must match move.wgsl hardcoded values', () => {
+  it('DISH_CENTER_X is 512', () => { expect(DISH_CENTER_X).toBe(512) })
+  it('DISH_CENTER_Y is 512', () => { expect(DISH_CENTER_Y).toBe(512) })
+  it('DISH_RADIUS is 512',   () => { expect(DISH_RADIUS).toBe(512) })
 })
