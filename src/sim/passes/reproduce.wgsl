@@ -46,6 +46,7 @@ struct Uniforms {
 @group(0) @binding(1) var<storage, read_write> bacteria_out: array<f32>;
 @group(0) @binding(2) var<uniform>             uniforms:     Uniforms;
 @group(0) @binding(3) var<storage, read_write> out_count:    atomic<u32>;
+@group(0) @binding(4) var<storage, read_write> birth_events: array<u32>;
 
 fn loadGene(v: f32) -> u32 { return u32(min(v, 4294967295.0)); }
 
@@ -95,4 +96,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (rng_word < mut_threshold) { new_gene = gene ^ (rng_word * 0x9E3779B9u); }
     bacteria_out[cbase + 6u + g] = f32(new_gene);
   }
+
+  let ebase = (slot - uniforms.count) * 6u;
+  birth_events[ebase + 0u] = loadGene(bacteria_in[base + 4u]);   // parentId
+  birth_events[ebase + 1u] = child_id;                            // childId
+  birth_events[ebase + 2u] = loadGene(bacteria_out[cbase + 6u]); // speedGene (post-mutation)
+  birth_events[ebase + 3u] = loadGene(bacteria_out[cbase + 7u]); // resistanceGene
+  birth_events[ebase + 4u] = loadGene(bacteria_out[cbase + 8u]); // metabolismGene
+  birth_events[ebase + 5u] = loadGene(bacteria_out[cbase + 9u]); // reproductionGene
 }

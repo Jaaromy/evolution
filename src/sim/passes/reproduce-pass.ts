@@ -19,6 +19,7 @@ export class ReproducePass {
     to: GPUBuffer,
     uniformsBuf: GPUBuffer,
     counterBuf: GPUBuffer,
+    birthEventsBuf: GPUBuffer,
     count: number,
   ): void {
     const bg = this.device!.createBindGroup({
@@ -28,6 +29,7 @@ export class ReproducePass {
         { binding: 1, resource: { buffer: to } },
         { binding: 2, resource: { buffer: uniformsBuf } },
         { binding: 3, resource: { buffer: counterBuf } },
+        { binding: 4, resource: { buffer: birthEventsBuf } },
       ],
     })
     const pass = enc.beginComputePass()

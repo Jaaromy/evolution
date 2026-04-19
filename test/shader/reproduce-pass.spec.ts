@@ -112,6 +112,11 @@ test('reproduce pass: parent energy halved when threshold met', async ({ page })
       const counterInit = new Uint32Array([1])
       device.queue.writeBuffer(counterBuf, 0, counterInit)
 
+      const birthEventsBuf = device.createBuffer({
+        size: 6 * 4,  // 1 event slot = 6 u32s
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      })
+
       const module   = device.createShaderModule({ code: wgsl })
       const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
       const bindGroup = device.createBindGroup({
@@ -121,6 +126,7 @@ test('reproduce pass: parent energy halved when threshold met', async ({ page })
           { binding: 1, resource: { buffer: outputBuf } },
           { binding: 2, resource: { buffer: uniformBuf } },
           { binding: 3, resource: { buffer: counterBuf } },
+          { binding: 4, resource: { buffer: birthEventsBuf } },
         ],
       })
 
@@ -198,6 +204,11 @@ test('reproduce pass: no reproduction when below threshold', async ({ page }) =>
       const counterInit = new Uint32Array([1])
       device.queue.writeBuffer(counterBuf, 0, counterInit)
 
+      const birthEventsBuf = device.createBuffer({
+        size: 6 * 4,  // 1 event slot = 6 u32s
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      })
+
       const module   = device.createShaderModule({ code: wgsl })
       const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
       const bindGroup = device.createBindGroup({
@@ -207,6 +218,7 @@ test('reproduce pass: no reproduction when below threshold', async ({ page }) =>
           { binding: 1, resource: { buffer: outputBuf } },
           { binding: 2, resource: { buffer: uniformBuf } },
           { binding: 3, resource: { buffer: counterBuf } },
+          { binding: 4, resource: { buffer: birthEventsBuf } },
         ],
       })
 
@@ -236,4 +248,91 @@ test('reproduce pass: no reproduction when below threshold', async ({ page }) =>
 
   // Energy unchanged (no reproduction)
   expect(gpuOut[2]).toBeCloseTo(ENERGY, 3)
+})
+
+test('reproduce pass: birth events buffer populated on reproduction', async ({ page }) => {
+  await page.goto('http://localhost:5173')
+
+  const SEED        = 10
+  const TICK        = 1
+  const NEXT_ID     = 1000
+  const REPRO_GENE  = 0x40000000  // threshold ≈ 300
+  const ENERGY      = 400.0
+  const SPEED_GENE  = 0x01000000  // 2^24 — exactly representable as f32, survives loadGene round-trip
+
+  const bacterium = makeBacterium({ energy: ENERGY, alive: 1, id: 42, reproGene: REPRO_GENE })
+  bacterium[6] = SPEED_GENE  // gene slot 0 = speed
+
+  const wgslSrc  = REPRODUCE_WGSL
+  const bacArray = Array.from(bacterium)
+  const unifBuf  = makeUniformsBuffer(SEED, TICK, 1, NEXT_ID, 0.0)  // mutation_rate=0: genes unchanged
+  const unifArray = Array.from(new Uint8Array(unifBuf))
+
+  const gpuResult = await page.evaluate(
+    async ([wgsl, bacArr, unifBytes]: [string, number[], number[]]) => {
+      const STRIDE    = 23
+      const MAX_SLOTS = 2
+
+      const adapter = await navigator.gpu?.requestAdapter()
+      if (!adapter) return null
+      const device  = await adapter.requestDevice()
+
+      const bacData  = new Float32Array(bacArr)
+      const uniData  = new Uint8Array(unifBytes)
+      const byteSize = bacData.byteLength
+
+      const inputBuf   = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(inputBuf, 0, bacData)
+      const outputBuf  = device.createBuffer({ size: byteSize * MAX_SLOTS, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
+      const uniformBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(uniformBuf, 0, uniData)
+      const counterBuf = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(counterBuf, 0, new Uint32Array([1]))  // counter starts at count=1
+
+      // Birth events buffer: 1 event = 6 u32s = 24 bytes
+      const birthEventsBuf = device.createBuffer({
+        size: 6 * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      })
+      const birthEventsRead = device.createBuffer({
+        size: 6 * 4,
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      })
+
+      const module   = device.createShaderModule({ code: wgsl })
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
+      const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: inputBuf } },
+          { binding: 1, resource: { buffer: outputBuf } },
+          { binding: 2, resource: { buffer: uniformBuf } },
+          { binding: 3, resource: { buffer: counterBuf } },
+          { binding: 4, resource: { buffer: birthEventsBuf } },
+        ],
+      })
+
+      const enc  = device.createCommandEncoder()
+      const pass = enc.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, bindGroup)
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      enc.copyBufferToBuffer(birthEventsBuf, 0, birthEventsRead, 0, 6 * 4)
+      device.queue.submit([enc.finish()])
+
+      await birthEventsRead.mapAsync(GPUMapMode.READ)
+      const result = Array.from(new Uint32Array(birthEventsRead.getMappedRange().slice(0)))
+      birthEventsRead.unmap()
+      return result
+    },
+    [wgslSrc, bacArray, unifArray] as [string, number[], number[]],
+  )
+
+  if (gpuResult === null) { test.skip(true, 'WebGPU not available'); return }
+
+  // Event at index 0: [parentId=42, childId=NEXT_ID, speedGene=SPEED_GENE, ...]
+  expect(gpuResult[0]).toBe(42)         // parentId = parent's id field
+  expect(gpuResult[1]).toBe(NEXT_ID)    // childId = next_id + (slot - count) = 1000 + 0
+  expect(gpuResult[2]).toBe(SPEED_GENE) // speedGene (mutation_rate=0 → unchanged)
 })
