@@ -79,7 +79,6 @@ test('reproduce pass: parent energy halved when threshold met', async ({ page })
 
   const gpuResult = await page.evaluate(
     async ([wgsl, bacArr, unifBytes]: [string, number[], number[]]) => {
-      const STRIDE = 22
       // Output has space for 2 bacteria: parent (slot 0) + child (slot 1)
       const MAX_SLOTS = 2
 

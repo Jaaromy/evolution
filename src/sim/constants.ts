@@ -18,6 +18,7 @@ export const STREAM_DEATH = 1
 export const STREAM_MUTATE = 2
 export const STREAM_REPRODUCE = 3
 
+// IMPORTANT: hardcoded in src/sim/passes/reproduce.wgsl as const MAX_BIRTHS: u32 = 1024u
 export const MAX_BIRTHS_PER_TICK = 1024
 
 export const INITIAL_BACTERIA_COUNT = 1024
