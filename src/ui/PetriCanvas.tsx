@@ -61,7 +61,8 @@ export function PetriCanvas() {
   return (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{
-        width: 'min(100%, 100vh)',
+        height: '100%',
+        maxWidth: '100%',
         aspectRatio: '1',
         borderRadius: '50%',
         overflow: 'hidden',
