@@ -21,5 +21,4 @@ export const LABELS = {
   shannonDiversity:      'Shannon diversity:',
   dominantGenome:        'Dominant genome:',
   population:            'Population:',
-  phylogenyPlaceholder:  'Phylogeny panel — wired up after GPU integration',
 }
