@@ -268,4 +268,5 @@ export class Scheduler {
 
   getTick():  number { return this.tick }
   getCount(): number { return this.count }
+  get foodBuf(): GPUBuffer { return this.foodBufA }
 }
