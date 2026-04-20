@@ -1,5 +1,5 @@
 // Compact pass — no Philox or genome traits needed
-const STRIDE: u32 = 23u;
+const STRIDE: u32 = 22u;
 
 struct Uniforms { seed: u32, tick: u32, count: u32, _pad: u32 }
 

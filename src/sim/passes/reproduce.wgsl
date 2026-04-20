@@ -33,7 +33,7 @@ fn rngForBacterium(seed: u32, id: u32, tick: u32, stream: u32) -> vec4<u32> {
 fn traitReproduction(gene: u32) -> f32 { return 1.0 + (f32(gene) / 4294967295.0) * 2.0; }
 
 // Reproduce pass
-const STRIDE:         u32 = 23u;
+const STRIDE:         u32 = 22u;
 const BASE_THRESHOLD: f32 = 200.0;
 const MAX_BIRTHS:     u32 = 1024u;
 

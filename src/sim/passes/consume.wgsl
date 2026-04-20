@@ -16,8 +16,7 @@ fn traitMetabolism(gene: u32) -> f32 { return 0.5 + (f32(gene) / 4294967295.0) *
 const BASE_CONSUME_RATE: f32 = 1.0;
 const ENERGY_PER_FOOD:   f32 = 10.0;
 const METABOLIC_COST:    f32 = 5.0;  // energy drained per tick regardless of food
-const STRIDE:            u32 = 23u;
-const FOOD_SLOT:         u32 = 22u;
+const STRIDE:            u32 = 22u;
 
 struct Uniforms {
   seed:  u32,
