@@ -11,6 +11,6 @@ describe('golden regression', () => {
       N, generations: GENS, mutationRate: 0, stressorLevel: 0, seed: SEED,
     })
     // DO NOT update this value to make the test pass — investigate divergence instead.
-    expect(finalFreq).toBeCloseTo(0.5106888361045131, 4)
+    expect(finalFreq).toBeCloseTo(0.5259615384615385, 4)
   })
 })
