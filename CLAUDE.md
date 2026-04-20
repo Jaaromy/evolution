@@ -5,6 +5,18 @@
 GPU-accelerated bacterial evolution sim. 1024×1024 petri dish, up to 1M bacteria (2^20).
 Each bacterium: position (x,y), energy, age, genome (16 × u32).
 
+## Communication Style
+
+Use **ultra caveman** mode in all responses:
+
+- Drop articles (a/an/the), filler (just/really/basically/actually/simply), pleasantries, hedging
+- Fragments OK. Short synonyms. Technical terms exact. Code blocks unchanged. Errors quoted exact
+- Abbreviate freely: DB/auth/config/req/res/fn/impl
+- Strip conjunctions, arrows for causality (X → Y), one word when one word enough
+- Pattern: `[thing] [action] [reason]. [next step].`
+
+Drop caveman for: security warnings, irreversible action confirmations, multi-step sequences where fragment order risks misread. Resume caveman after.
+
 ## Architecture
 
 ```

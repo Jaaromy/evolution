@@ -236,7 +236,15 @@ export class Scheduler {
     ;[this.foodBufA, this.foodBufB] = [this.foodBufB, this.foodBufA]
     this.tick++
 
-    if (this.tick % STATS_INTERVAL_TICKS === 0 && this.count > 0) {
+    if (this.count === 0) {
+      const prev = useSimStore.getState().stats
+      useSimStore.getState().setStats({ ...(prev ?? {
+        tick: this.tick,
+        traitHistograms: { speed: [], resistance: [], metabolism: [] },
+        diversityIndex: 0,
+        dominantGenomeHash: 0,
+      }), tick: this.tick, populationCount: 0 })
+    } else if (this.tick % STATS_INTERVAL_TICKS === 0) {
       this.stats
         .requestSnapshot(this.tick, this.bacteria.a, this.count)
         .then(s => useSimStore.getState().setStats(s))
