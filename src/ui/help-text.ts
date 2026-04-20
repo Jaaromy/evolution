@@ -1,4 +1,5 @@
 export const HELP = {
+  newSim:            'Start a new simulation with a fresh random seed',
   playPause:         'Pause or resume the simulation',
   speed:             'Simulation speed multiplier (1× = real-time)',
   mutationRate:      'Probability of a gene mutation per reproduction event (0–1)',
@@ -12,6 +13,7 @@ export const HELP = {
 
 export const LABELS = {
   tick:                  'Tick:',
+  newSim:                'New',
   play:                  '▶',
   pause:                 '⏸',
   speed:                 'Speed',

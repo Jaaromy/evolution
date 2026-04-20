@@ -9,7 +9,7 @@ import { INITIAL_BACTERIA_COUNT } from '../sim/constants'
 
 export function PetriCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { setTick } = useSimStore()
+  const { setTick, restartKey, restartSeed } = useSimStore()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -23,7 +23,7 @@ export function PetriCanvas() {
       if (destroyed) { ctx.device.destroy(); return }
 
       const bacteria = createBacteriaBuffers(ctx)
-      seedBacteria(ctx.device, bacteria.a, INITIAL_BACTERIA_COUNT, 42)
+      seedBacteria(ctx.device, bacteria.a, INITIAL_BACTERIA_COUNT, restartSeed)
 
       const gpuCtx = canvas!.getContext('webgpu')!
       gpuCtx.configure({ device: ctx.device, format: ctx.format })
@@ -32,7 +32,7 @@ export function PetriCanvas() {
       await renderer.init()
       if (destroyed) { ctx.device.destroy(); return }
 
-      const scheduler = new Scheduler(ctx, bacteria, { seed: 42, speed: 1, paused: false })
+      const scheduler = new Scheduler(ctx, bacteria, { seed: restartSeed, speed: 1, paused: false })
       await scheduler.init(INITIAL_BACTERIA_COUNT)
       if (destroyed) { ctx.device.destroy(); return }
 
@@ -55,10 +55,10 @@ export function PetriCanvas() {
 
     init().catch(console.error)
     return () => { destroyed = true; cancelAnimationFrame(animId) }
-  }, [])
+  }, [restartKey, restartSeed])
 
   return (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{
         width: 'min(100%, 100vh, 1024px)',
         aspectRatio: '1',

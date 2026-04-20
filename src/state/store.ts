@@ -22,6 +22,8 @@ interface SimStore {
   events: EventEntry[]
   stats: SimStats | null
   phylogeny: Record<number, PhylogenyNode> | null
+  restartKey: number
+  restartSeed: number
 
   setSpeed(s: number): void
   setPaused(p: boolean): void
@@ -30,6 +32,7 @@ interface SimStore {
   setStats(s: SimStats): void
   setTick(t: number): void
   setPhylogeny(tree: Record<number, PhylogenyNode>): void
+  restart(seed: number): void
 }
 
 export const useSimStore = create<SimStore>((set) => ({
@@ -40,6 +43,8 @@ export const useSimStore = create<SimStore>((set) => ({
   events: [],
   stats: null,
   phylogeny: null,
+  restartKey: 0,
+  restartSeed: 42,
 
   setSpeed:     (speed)   => set({ speed }),
   setPaused:    (paused)  => set({ paused }),
@@ -48,4 +53,5 @@ export const useSimStore = create<SimStore>((set) => ({
   setStats:     (stats)   => set({ stats }),
   setTick:      (tick)    => set({ tick }),
   setPhylogeny: (phylogeny) => set({ phylogeny }),
+  restart:      (seed) => set((s) => ({ restartKey: s.restartKey + 1, restartSeed: seed })),
 }))
