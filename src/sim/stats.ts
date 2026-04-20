@@ -1,4 +1,4 @@
-import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES, U32_MAX, GENOME_HASH_MULTIPLIER } from './constants'
+import { BACTERIA_STRIDE_F32, BACTERIA_STRIDE_BYTES, U32_MAX, GENOME_HASH_MULTIPLIER, GENOME_WORDS } from './constants'
 
 const SAMPLE_SIZE  = 64
 const HIST_BUCKETS = 16
@@ -49,7 +49,7 @@ export class StatsCollector {
       metabolismHist[Math.floor(metabolism / 0x100000000 * HIST_BUCKETS)]++
 
       let h = 0
-      for (let w = 6; w < 22; w++) h = (Math.imul(h ^ u32[base + w], GENOME_HASH_MULTIPLIER)) >>> 0
+      for (let w = 6; w < 6 + GENOME_WORDS; w++) h = (Math.imul(h ^ u32[base + w], GENOME_HASH_MULTIPLIER)) >>> 0
       genomeCounts.set(h, (genomeCounts.get(h) ?? 0) + 1)
     }
 
