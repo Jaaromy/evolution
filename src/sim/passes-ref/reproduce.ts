@@ -21,9 +21,8 @@ export function reproducePass(
   const threshold = traitReproduction(reproGene) * baseThreshold
   if (parent[2] < threshold) return [parent, null]
 
-  // Reproduce: split energy and food
+  // Reproduce: split energy
   parent[2] = parent[2] / 2
-  parent[22] = parent[22] / 2
 
   const child = new Float32Array(BACTERIA_STRIDE_F32)
   child[0] = parent[0]   // same position as parent
@@ -32,7 +31,6 @@ export function reproducePass(
   child[3] = 1           // alive
   child[4] = nextId
   child[5] = bacterium[4]  // parent_id = parent's id field
-  child[22] = parent[22]   // child gets same food as parent after split
 
   // Copy genome words from Float32Array → Uint32Array.
   // Genome words are integer-valued floats (written as u32, stored in f32 buffer);

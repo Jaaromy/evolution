@@ -69,7 +69,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (energy < threshold) { return; }
 
   bacteria_out[base + 2u] = energy * 0.5;
-  bacteria_out[base + 22u] = bacteria_in[base + 22u] * 0.5;  // split food with child
 
   let slot = atomicAdd(&out_count, 1u);
   if (slot - uniforms.count >= MAX_BIRTHS) { return; }
@@ -83,7 +82,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   bacteria_out[cbase + 3u] = 1.0;
   bacteria_out[cbase + 4u] = f32(child_id);
   bacteria_out[cbase + 5u] = bacteria_in[base + 4u];
-  bacteria_out[cbase + 22u] = bacteria_out[base + 22u];  // child gets same food as parent after split
 
   let rng           = rngForBacterium(uniforms.seed, i, uniforms.tick, 2u);
   let mut_threshold = u32(round(uniforms.mutation_rate * 4294967295.0));

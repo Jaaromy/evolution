@@ -249,6 +249,99 @@ test('reproduce pass: no reproduction when below threshold', async ({ page }) =>
   expect(gpuOut[2]).toBeCloseTo(ENERGY, 3)
 })
 
+test('reproduce pass: reproduction does not corrupt adjacent bacterium x position', async ({ page }) => {
+  await page.goto('http://localhost:5173')
+
+  const SEED       = 10
+  const TICK       = 1
+  const COUNT      = 2
+  const NEXT_ID    = 1000
+  const REPRO_GENE = 0x40000000  // threshold ≈ 300
+
+  // Bacterium 0: energy 400, will reproduce
+  const bac0 = makeBacterium({ x: 100.0, y: 200.0, energy: 400.0, alive: 1, id: 1, reproGene: REPRO_GENE })
+  // Bacterium 1: energy 10, won't reproduce; sentinel x=777
+  const bac1 = makeBacterium({ x: 777.0, y: 888.0, energy: 10.0, alive: 1, id: 2 })
+
+  const inputData = new Float32Array(COUNT * BACTERIA_STRIDE_F32)
+  inputData.set(bac0, 0)
+  inputData.set(bac1, BACTERIA_STRIDE_F32)
+
+  const wgslSrc    = REPRODUCE_WGSL
+  const inputArray = Array.from(inputData)
+  const unifBuf    = makeUniformsBuffer(SEED, TICK, COUNT, NEXT_ID, 0.0)
+  const unifArray  = Array.from(new Uint8Array(unifBuf))
+
+  const gpuResult = await page.evaluate(
+    async ([wgsl, inputArr, unifBytes, count, stride]: [string, number[], number[], number, number]) => {
+      const adapter = await navigator.gpu?.requestAdapter()
+      if (!adapter) return null
+      const device  = await adapter.requestDevice()
+
+      const inputData  = new Float32Array(inputArr)
+      const uniData    = new Uint8Array(unifBytes)
+      const outSlots   = count * 2
+      const byteSize   = stride * 4
+
+      const inputBuf   = device.createBuffer({ size: count * byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(inputBuf, 0, inputData)
+      const outputBuf  = device.createBuffer({ size: outSlots * byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
+      const readBuf    = device.createBuffer({ size: outSlots * byteSize, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
+      const uniformBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(uniformBuf, 0, uniData)
+      const counterBuf = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(counterBuf, 0, new Uint32Array([count]))
+      const birthEventsBuf = device.createBuffer({
+        size: count * 6 * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      })
+
+      const module   = device.createShaderModule({ code: wgsl })
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } })
+      const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: inputBuf } },
+          { binding: 1, resource: { buffer: outputBuf } },
+          { binding: 2, resource: { buffer: uniformBuf } },
+          { binding: 3, resource: { buffer: counterBuf } },
+          { binding: 4, resource: { buffer: birthEventsBuf } },
+        ],
+      })
+
+      const enc  = device.createCommandEncoder()
+      const pass = enc.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, bindGroup)
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      enc.copyBufferToBuffer(outputBuf, 0, readBuf, 0, outSlots * byteSize)
+      device.queue.submit([enc.finish()])
+
+      await readBuf.mapAsync(GPUMapMode.READ)
+      const result = Array.from(new Float32Array(readBuf.getMappedRange().slice(0)))
+      readBuf.unmap()
+      return result
+    },
+    [wgslSrc, inputArray, unifArray, COUNT, BACTERIA_STRIDE_F32] as [string, number[], number[], number, number],
+  )
+
+  if (gpuResult === null) {
+    test.skip(true, 'WebGPU not available in this environment')
+    return
+  }
+
+  const gpuOut = new Float32Array(gpuResult)
+
+  // Verify bac0 reproduced (energy halved)
+  expect(gpuOut[2]).toBeCloseTo(200.0, 3)
+
+  // Bacterium 1's x/y must NOT be corrupted by bac0's reproduction
+  const bac1Base = BACTERIA_STRIDE_F32
+  expect(gpuOut[bac1Base + 0]).toBe(777.0)
+  expect(gpuOut[bac1Base + 1]).toBe(888.0)
+})
+
 test('reproduce pass: birth events buffer populated on reproduction', async ({ page }) => {
   await page.goto('http://localhost:5173')
 
