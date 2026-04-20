@@ -269,7 +269,7 @@ test('reproduce pass: birth events buffer populated on reproduction', async ({ p
 
   const gpuResult = await page.evaluate(
     async ([wgsl, bacArr, unifBytes]: [string, number[], number[]]) => {
-      const STRIDE    = 23
+      const STRIDE    = 23  // = BACTERIA_STRIDE_F32; hardcoded because browser context cannot import Node modules
       const MAX_SLOTS = 2
 
       const adapter = await navigator.gpu?.requestAdapter()

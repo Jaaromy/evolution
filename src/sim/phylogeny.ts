@@ -94,6 +94,10 @@ export class PhylogenyTracker {
     for (const id of this.nodes.keys()) {
       if (!keep.has(id)) this.nodes.delete(id)
     }
+    // Clean up stale children references from deleted nodes
+    for (const node of this.nodes.values()) {
+      node.children = node.children.filter(cid => this.nodes.has(cid))
+    }
   }
 
   getTree(): Record<number, PhylogenyNode> {
