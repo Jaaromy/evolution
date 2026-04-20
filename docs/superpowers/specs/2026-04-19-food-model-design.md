@@ -11,9 +11,16 @@ pipette tool (bug 16).
 
 - Two `GPUBuffer`s: `foodBufA` / `foodBufB`, each 1024×1024 `u32` = 4MB each
 - Fixed-point scale: `FOOD_SCALE = 1000` (1000 raw units = 1.0 food unit)
-- Initial value: `100 * FOOD_SCALE = 100_000` raw units per cell
+- Initial value: `100 * FOOD_SCALE = 100_000` raw units per cell **within the circular dish only** (corner cells initialised to 0)
 - Cell index from bacterium position: `floor(x) + floor(y) * 1024`
 - Ping-pong pattern mirrors existing bacteria buffers
+
+**Circular boundary mask:**
+The dish is circular (center 512,512 radius 512). The 1024×1024 square grid contains ~21.5%
+corner cells that bacteria never occupy. Without masking, diffusion would leak food out of the
+dish into these corners. The diffuse pass zeroes any cell where `(x−512)²+(y−512)² > 512²`
+instead of diffusing, preventing food loss and keeping the grid consistent with the circular
+dish boundary.
 
 ## Bacteria Buffer Change
 
@@ -34,7 +41,8 @@ After:  x, y, energy, alive, id, parent_id, genome[16]                STRIDE = 2
 
 - Files: `src/sim/passes/food-diffuse.wgsl`, `src/sim/passes/food-diffuse-pass.ts`
 - Bindings: `food_in: array<u32>` (read), `food_out: array<u32>` (read_write), uniforms (width, height, alpha)
-- Algorithm: 5-point stencil in fixed-point integer arithmetic, conserves total food
+- Algorithm: 5-point stencil in fixed-point integer arithmetic, conserves total food within dish
+- Boundary: cells outside `(x−512)²+(y−512)² > 512²` are zeroed and skipped — no diffusion into corners
 - Constant: `FOOD_DIFFUSE_ALPHA = 0.1` in `constants.ts`
 - Dispatch: `ceil(1024 * 1024 / 64)` = 16384 workgroups
 
@@ -89,7 +97,7 @@ Net change vs before: **−4MB** (stride reduction saves 8MB, food grid adds 8MB
 ## Testing
 
 **Unit (`test/unit/`):**
-- `food-diffuse.test.ts`: uniform grid stays uniform; total food conserved after diffusion
+- `food-diffuse.test.ts`: uniform grid stays uniform; total food conserved after diffusion; corner cells (outside dish radius) remain 0 after diffusion
 - `consume.test.ts`: updated to pass food grid; bacterium starves when cell empty; two bacteria same cell consume ≤ available total
 
 **Analytical (`test/analytical/`):**
