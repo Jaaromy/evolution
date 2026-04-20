@@ -1,12 +1,18 @@
 import type { GpuContext } from './gpu-context'
 import type { BacteriaBuffers } from './bacteria-buffer'
-import { BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK, INITIAL_BACTERIA_COUNT, MS_PER_SECOND, STATS_INTERVAL_TICKS, PHYLOGENY_INTERVAL_TICKS } from './constants'
+import {
+  BACTERIA_STRIDE_BYTES, MAX_BACTERIA, MAX_BIRTHS_PER_TICK,
+  INITIAL_BACTERIA_COUNT, MS_PER_SECOND, STATS_INTERVAL_TICKS,
+  PHYLOGENY_INTERVAL_TICKS, SIM_WIDTH, SIM_HEIGHT,
+  FOOD_INITIAL_PER_CELL, FOOD_DIFFUSE_ALPHA, DISH_CENTER_X, DISH_CENTER_Y, DISH_RADIUS,
+} from './constants'
 import { seedBacteria } from './seed'
 import { MovePass } from './passes/move-pass'
 import { ConsumePass } from './passes/consume-pass'
 import { StressPass } from './passes/stress-pass'
 import { ReproducePass } from './passes/reproduce-pass'
 import { CompactPass } from './passes/compact-pass'
+import { FoodDiffusePass } from './passes/food-diffuse-pass'
 import { StatsCollector } from './stats'
 import { PhylogenyTracker } from './phylogeny'
 import { useSimStore } from '../state/store'
@@ -19,31 +25,36 @@ export interface SchedulerConfig {
   mutationRate: number
 }
 
-const BIRTH_EVENT_BYTES = MAX_BIRTHS_PER_TICK * 6 * 4  // 24KB
+const BIRTH_EVENT_BYTES = MAX_BIRTHS_PER_TICK * 6 * 4
+const FOOD_GRID_SIZE    = SIM_WIDTH * SIM_HEIGHT * 4  // bytes (u32 per cell)
+const ALPHA_SCALED      = Math.round(FOOD_DIFFUSE_ALPHA * 1024)
 
 export class Scheduler {
   private tick  = 0
   private count = 0
   public config: SchedulerConfig
 
-  private baseUniformsBuf!:      GPUBuffer
-  private stressUniformsBuf!:    GPUBuffer
-  private reproduceUniformsBuf!: GPUBuffer
-  private compactUniformsBuf!:   GPUBuffer
-  private counterBuf!:           GPUBuffer
-  private countStaging!:         GPUBuffer
-  private birthCountStaging!:    GPUBuffer
-  private birthEventsBuf!:       GPUBuffer
-  private birthEventsStaging!:   GPUBuffer
-  private foodBuf!:              GPUBuffer
+  private baseUniformsBuf!:        GPUBuffer
+  private stressUniformsBuf!:      GPUBuffer
+  private reproduceUniformsBuf!:   GPUBuffer
+  private compactUniformsBuf!:     GPUBuffer
+  private foodDiffuseUniformsBuf!: GPUBuffer
+  private counterBuf!:             GPUBuffer
+  private countStaging!:           GPUBuffer
+  private birthCountStaging!:      GPUBuffer
+  private birthEventsBuf!:         GPUBuffer
+  private birthEventsStaging!:     GPUBuffer
+  private foodBufA!:               GPUBuffer
+  private foodBufB!:               GPUBuffer
 
-  private movePass       = new MovePass()
-  private consumePass    = new ConsumePass()
-  private stressPass     = new StressPass()
-  private reproducePass  = new ReproducePass()
-  private compactPass    = new CompactPass()
-  private stats!:        StatsCollector
-  private phylogeny      = new PhylogenyTracker({ maxLeaves: 64 })
+  private movePass      = new MovePass()
+  private consumePass   = new ConsumePass()
+  private stressPass    = new StressPass()
+  private reproducePass = new ReproducePass()
+  private compactPass   = new CompactPass()
+  private diffusePass   = new FoodDiffusePass()
+  private stats!:       StatsCollector
+  private phylogeny     = new PhylogenyTracker({ maxLeaves: 64 })
 
   private stepPending = false
   private tickAccum   = 0
@@ -75,6 +86,12 @@ export class Scheduler {
     this.compactUniformsBuf = device.createBuffer({
       size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
+    this.foodDiffuseUniformsBuf = device.createBuffer({
+      size: 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    device.queue.writeBuffer(
+      this.foodDiffuseUniformsBuf, 0, new Uint32Array([ALPHA_SCALED]),
+    )
     this.counterBuf = device.createBuffer({
       size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     })
@@ -93,12 +110,10 @@ export class Scheduler {
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     })
 
-    const foodData = new Float32Array(MAX_BACTERIA).fill(1.0)
-    this.foodBuf = device.createBuffer({
-      size: foodData.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    })
-    device.queue.writeBuffer(this.foodBuf, 0, foodData)
+    const foodUsage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+    this.foodBufA = device.createBuffer({ size: FOOD_GRID_SIZE, usage: foodUsage })
+    this.foodBufB = device.createBuffer({ size: FOOD_GRID_SIZE, usage: foodUsage })
+    this._initFoodGrid(device, this.foodBufA)
 
     this.stats = new StatsCollector(device, this.bacteria.read)
 
@@ -108,7 +123,25 @@ export class Scheduler {
       this.stressPass.init(device),
       this.reproducePass.init(device),
       this.compactPass.init(device),
+      this.diffusePass.init(device),
     ])
+  }
+
+  private _initFoodGrid(device: GPUDevice, buf: GPUBuffer): void {
+    const data   = new Uint32Array(SIM_WIDTH * SIM_HEIGHT)
+    const DISH_R2 = DISH_RADIUS * DISH_RADIUS
+    for (let y = 0; y < SIM_HEIGHT; y++) {
+      for (let x = 0; x < SIM_WIDTH; x++) {
+        const dx = x - DISH_CENTER_X, dy = y - DISH_CENTER_Y
+        if (dx*dx + dy*dy <= DISH_R2) data[y * SIM_WIDTH + x] = FOOD_INITIAL_PER_CELL
+      }
+    }
+    device.queue.writeBuffer(buf, 0, data)
+  }
+
+  /** Add food within a circular region. For future pipette tool (bug 16). */
+  addFood(_cx: number, _cy: number, _radius: number, _amountRaw: number): void {
+    // Patches foodBufA via writeBuffer. Implemented when pipette UI is added.
   }
 
   step(dtMs: number): void {
@@ -122,9 +155,7 @@ export class Scheduler {
   }
 
   private async runTicksAsync(n: number): Promise<void> {
-    for (let i = 0; i < n; i++) {
-      await this.runTick()
-    }
+    for (let i = 0; i < n; i++) await this.runTick()
   }
 
   private async runTick(): Promise<void> {
@@ -158,15 +189,18 @@ export class Scheduler {
     const enc = device.createCommandEncoder()
     enc.clearBuffer(this.birthEventsBuf)
 
+    // 1. Diffuse food A→B
+    this.diffusePass.run(enc, this.foodBufA, this.foodBufB, this.foodDiffuseUniformsBuf)
+    // 2. Move bacteria
     this.movePass.run(enc, this.bacteria.a, this.bacteria.b, this.baseUniformsBuf, count)
-    this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, count)
+    // 3. Consume food from B (atomic)
+    this.consumePass.run(enc, this.bacteria.b, this.bacteria.a, this.baseUniformsBuf, this.foodBufB, count)
 
     enc.clearBuffer(this.bacteria.a, count * BACTERIA_STRIDE_BYTES, MAX_BIRTHS_PER_TICK * BACTERIA_STRIDE_BYTES)
 
     this.stressPass.run(enc, this.bacteria.a, this.bacteria.b, this.stressUniformsBuf, count)
     this.reproducePass.run(enc, this.bacteria.b, this.bacteria.a, this.reproduceUniformsBuf, this.counterBuf, this.birthEventsBuf, count)
 
-    // Capture reproduce counter (= count + childCount) before clearing for compact
     enc.copyBufferToBuffer(this.counterBuf, 0, this.birthCountStaging, 0, 4)
 
     enc.clearBuffer(this.counterBuf)
@@ -183,9 +217,9 @@ export class Scheduler {
       this.birthEventsStaging.mapAsync(GPUMapMode.READ),
     ])
 
-    const newCount        = new Uint32Array(this.countStaging.getMappedRange())[0]
-    const birthCountRaw   = new Uint32Array(this.birthCountStaging.getMappedRange())[0]
-    const childCount      = Math.min(Math.max(0, birthCountRaw - count), MAX_BIRTHS_PER_TICK)
+    const newCount      = new Uint32Array(this.countStaging.getMappedRange())[0]
+    const birthCountRaw = new Uint32Array(this.birthCountStaging.getMappedRange())[0]
+    const childCount    = Math.min(Math.max(0, birthCountRaw - count), MAX_BIRTHS_PER_TICK)
 
     if (childCount > 0) {
       const raw = this.birthEventsStaging.getMappedRange(0, childCount * 6 * 4)
@@ -198,6 +232,8 @@ export class Scheduler {
 
     this.count = newCount
     this.bacteria.swap()
+    // Swap food buffers: B (consumed) becomes new A for next diffuse
+    ;[this.foodBufA, this.foodBufB] = [this.foodBufB, this.foodBufA]
     this.tick++
 
     if (this.tick % STATS_INTERVAL_TICKS === 0 && this.count > 0) {
@@ -219,6 +255,7 @@ export class Scheduler {
     this.tickAccum = 0
     this.phylogeny = new PhylogenyTracker({ maxLeaves: 64 })
     seedBacteria(this.ctx.device, this.bacteria.a, INITIAL_BACTERIA_COUNT, this.config.seed)
+    this._initFoodGrid(this.ctx.device, this.foodBufA)
   }
 
   getTick():  number { return this.tick }
