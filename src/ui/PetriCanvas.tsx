@@ -47,7 +47,7 @@ export function PetriCanvas() {
         scheduler.config.mutationRate = state.params.mutationRate
         scheduler.step(dt)
         setTick(scheduler.getTick())
-        renderer.draw(scheduler.getCount() || INITIAL_BACTERIA_COUNT)
+        renderer.draw(scheduler.getCount() || INITIAL_BACTERIA_COUNT, scheduler.foodBuf)
         animId = requestAnimationFrame(frame)
       }
       animId = requestAnimationFrame(frame)
