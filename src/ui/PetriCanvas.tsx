@@ -35,14 +35,22 @@ export function PetriCanvas() {
       const state = useSimStore.getState()
       if (!state.params.pipetteActive) { ctx2d.clearRect(0, 0, overlay.width, overlay.height); return }
       const rect = overlay.getBoundingClientRect()
-      const px = e.clientX - rect.left
-      const py = e.clientY - rect.top
+      const scaleX = overlay.width / rect.width
+      const scaleY = overlay.height / rect.height
+      const px = (e.clientX - rect.left) * scaleX
+      const py = (e.clientY - rect.top) * scaleY
       const radiusPx = (state.params.pipetteRadius / SIM_WIDTH) * overlay.width
       ctx2d.clearRect(0, 0, overlay.width, overlay.height)
       ctx2d.beginPath()
       ctx2d.arc(px, py, radiusPx, 0, Math.PI * 2)
-      ctx2d.strokeStyle = 'rgba(80, 220, 120, 0.85)'
-      ctx2d.lineWidth = 1.5
+      ctx2d.strokeStyle = 'rgba(0,0,0,0.5)'
+      ctx2d.lineWidth = 4
+      ctx2d.stroke()
+      const hue = Math.round((1 - state.params.pipetteAmount) * 240)
+      ctx2d.beginPath()
+      ctx2d.arc(px, py, radiusPx, 0, Math.PI * 2)
+      ctx2d.strokeStyle = `hsla(${hue}, 100%, 60%, 0.9)`
+      ctx2d.lineWidth = 2
       ctx2d.stroke()
     }
 
@@ -178,6 +186,7 @@ export function PetriCanvas() {
             left: 0,
             width: '100%',
             height: '100%',
+            zIndex: 1,
             pointerEvents: pipetteActive ? 'auto' : 'none',
             cursor: pipetteActive ? 'crosshair' : 'default',
           }}
