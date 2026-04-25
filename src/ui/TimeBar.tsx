@@ -1,13 +1,13 @@
 import { useSimStore } from '../state/store'
 import { HELP, LABELS } from './help-text'
+import { SeedControls } from './SeedControls'
 
 export function TimeBar() {
-  const { paused, speed, tick, setPaused, setSpeed, restart } = useSimStore()
+  const { paused, speed, tick, setPaused, setSpeed } = useSimStore()
   return (
-    <div style={{ fontFamily: 'monospace', padding: '8px', background: '#111', borderRadius: 4 }}>
+    <div style={{ fontFamily: 'monospace', padding: '8px', background: '#111', borderRadius: 4, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div>{LABELS.tick} {tick.toLocaleString()}</div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-        <button title={HELP.newSim} onClick={() => restart(Math.random() * 0xFFFFFFFF | 0)}>{LABELS.newSim}</button>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button title={HELP.playPause} onClick={() => setPaused(!paused)}>{paused ? LABELS.play : LABELS.pause}</button>
         <label title={HELP.speed}>
           {LABELS.speed}
@@ -19,6 +19,7 @@ export function TimeBar() {
           {speed.toFixed(1)}×
         </label>
       </div>
+      <SeedControls />
     </div>
   )
 }

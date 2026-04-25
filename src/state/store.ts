@@ -2,6 +2,29 @@ import { create } from 'zustand'
 import type { SimStats } from '../sim/stats'
 import type { PhylogenyNode } from '../sim/phylogeny'
 
+export interface SavedSeed {
+  name: string
+  seed: number
+}
+
+const SAVED_SEEDS_KEY = 'evo.savedSeeds'
+
+function loadSavedSeeds(): SavedSeed[] {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_SEEDS_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+
+function persistSavedSeeds(seeds: SavedSeed[]): void {
+  try {
+    localStorage.setItem(SAVED_SEEDS_KEY, JSON.stringify(seeds))
+  } catch {
+    // private mode / quota — ignore
+  }
+}
+
 export interface SimParams {
   mutationRate: number
   stressorStrength: number
@@ -27,6 +50,7 @@ interface SimStore {
   phylogeny: Record<number, PhylogenyNode> | null
   restartKey: number
   restartSeed: number
+  savedSeeds: SavedSeed[]
 
   setSpeed(s: number): void
   setPaused(p: boolean): void
@@ -36,6 +60,8 @@ interface SimStore {
   setTick(t: number): void
   setPhylogeny(tree: Record<number, PhylogenyNode>): void
   restart(seed: number): void
+  saveSeed(name: string, seed: number): void
+  deleteSeed(name: string): void
 }
 
 export const useSimStore = create<SimStore>((set) => ({
@@ -48,6 +74,7 @@ export const useSimStore = create<SimStore>((set) => ({
   phylogeny: null,
   restartKey: 0,
   restartSeed: 42,
+  savedSeeds: loadSavedSeeds(),
 
   setSpeed:     (speed)   => set({ speed }),
   setPaused:    (paused)  => set({ paused }),
@@ -57,4 +84,17 @@ export const useSimStore = create<SimStore>((set) => ({
   setTick:      (tick)    => set({ tick }),
   setPhylogeny: (phylogeny) => set({ phylogeny }),
   restart:      (seed) => set((s) => ({ restartKey: s.restartKey + 1, restartSeed: seed })),
+  saveSeed: (name, seed) => set((s) => {
+    const existing = s.savedSeeds.findIndex(x => x.name === name)
+    const next = existing >= 0
+      ? s.savedSeeds.map((x, i) => i === existing ? { name, seed } : x)
+      : [...s.savedSeeds, { name, seed }]
+    persistSavedSeeds(next)
+    return { savedSeeds: next }
+  }),
+  deleteSeed: (name) => set((s) => {
+    const next = s.savedSeeds.filter(x => x.name !== name)
+    persistSavedSeeds(next)
+    return { savedSeeds: next }
+  }),
 }))

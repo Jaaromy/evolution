@@ -1,5 +1,5 @@
 export const HELP = {
-  newSim:            'Start a new simulation with a fresh random seed',
+  newSim:            'Restart simulation from tick 0 using the entered seed',
   playPause:         'Pause or resume the simulation',
   speed:             'Simulation speed multiplier (1× = real-time)',
   mutationRate:      'Probability of a gene mutation per reproduction event (0–1)',
@@ -12,11 +12,16 @@ export const HELP = {
   pipetteToggle:     'Toggle pipette mode — click or drag on the dish to deposit food',
   pipetteRadius:     'Brush radius in simulation cells (5–150)',
   pipetteAmount:     'Food deposited per click/drag (0 = none, 1 = full cap)',
+  seedInput:         'Seed for the random number generator. Decimal or hex (0x…). Same seed = same simulation.',
+  randomizeSeed:     'Fill seed with a random value',
+  saveSeed:          'Save current seed with a name for later reuse',
+  loadSeed:          'Load a previously saved seed into the seed field',
+  deleteSeed:        'Remove this saved seed',
 }
 
 export const LABELS = {
   tick:                  'Tick:',
-  newSim:                'New',
+  newSim:                'Restart',
   play:                  '▶',
   pause:                 '⏸',
   speed:                 'Speed',
@@ -29,4 +34,9 @@ export const LABELS = {
   pipetteToggle:         'Pipette',
   pipetteRadius:         'Brush Radius:',
   pipetteAmount:         'Food Amount:',
+  seedInput:             'Seed:',
+  randomizeSeed:         '🎲',
+  saveSeed:              'Save',
+  loadSeed:              'Load seed:',
+  deleteSeed:            '✕',
 }
