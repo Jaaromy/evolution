@@ -56,6 +56,11 @@
   flex-direction: column;
 }
 
+aside {
+  scrollbar-color: #374151 #111827;
+  scrollbar-width: thin;
+}
+
 html,
 body {
   height: 100%;

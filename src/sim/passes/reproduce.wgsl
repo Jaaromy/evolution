@@ -36,6 +36,7 @@ fn traitReproduction(gene: u32) -> f32 { return 1.0 + (f32(gene) / 4294967295.0)
 const STRIDE:         u32 = 22u;
 const BASE_THRESHOLD: f32 = 200.0;
 const MAX_BIRTHS:     u32 = 1024u;
+const MAX_BACTERIA:   u32 = 1048576u;
 
 struct Uniforms {
   seed: u32, tick: u32, count: u32, next_id: u32,
@@ -71,6 +72,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   bacteria_out[base + 2u] = energy * 0.5;
 
   let slot = atomicAdd(&out_count, 1u);
+  if (slot >= MAX_BACTERIA) { return; }
   if (slot - uniforms.count >= MAX_BIRTHS) { return; }
 
   let cbase    = slot * STRIDE;

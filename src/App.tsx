@@ -12,7 +12,7 @@ export default function App() {
     <WebGpuGate>
       <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', background: '#111827', color: '#e0e0e0' }}>
         <PetriCanvas />
-        <aside style={{ width: 320, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: 8, overflowY: 'auto' }}>
+        <aside style={{ width: 320, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: 8, overflowY: 'auto', background: '#111827' }}>
           <TimeBar />
           <ControlsPanel />
           <HistogramPanel />
