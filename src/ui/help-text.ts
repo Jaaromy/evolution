@@ -9,6 +9,9 @@ export const HELP = {
   dominantGenome:    'Hash of the most common genome in the current sample',
   population:        'Total live bacteria count',
   phylogeny:         'Lineage tree of bacteria. Branches coloured by selected trait gene value. Mixed prune retains oldest and newest lineages.',
+  pipetteToggle:     'Toggle pipette mode — click or drag on the dish to deposit food',
+  pipetteRadius:     'Brush radius in simulation cells (5–150)',
+  pipetteAmount:     'Food deposited per click/drag (0 = none, 1 = full cap)',
 }
 
 export const LABELS = {
@@ -23,4 +26,7 @@ export const LABELS = {
   shannonDiversity:      'Shannon diversity:',
   dominantGenome:        'Dominant genome:',
   population:            'Population:',
+  pipetteToggle:         'Pipette',
+  pipetteRadius:         'Brush Radius:',
+  pipetteAmount:         'Food Amount:',
 }

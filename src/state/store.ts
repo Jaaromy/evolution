@@ -6,6 +6,9 @@ export interface SimParams {
   mutationRate: number
   stressorStrength: number
   seedInput: string
+  pipetteActive: boolean
+  pipetteRadius: number
+  pipetteAmount: number
 }
 
 export interface EventEntry {
@@ -39,7 +42,7 @@ export const useSimStore = create<SimStore>((set) => ({
   paused: false,
   speed: 1,
   tick: 0,
-  params: { mutationRate: 0.001, stressorStrength: 0, seedInput: '42' },
+  params: { mutationRate: 0.001, stressorStrength: 0, seedInput: '42', pipetteActive: false, pipetteRadius: 30, pipetteAmount: 0.5 },
   events: [],
   stats: null,
   phylogeny: null,

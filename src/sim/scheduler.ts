@@ -13,6 +13,7 @@ import { StressPass } from './passes/stress-pass'
 import { ReproducePass } from './passes/reproduce-pass'
 import { CompactPass } from './passes/compact-pass'
 import { FoodDiffusePass } from './passes/food-diffuse-pass'
+import { PipettePass } from './passes/pipette'
 import { StatsCollector } from './stats'
 import { PhylogenyTracker } from './phylogeny'
 import { useSimStore } from '../state/store'
@@ -53,6 +54,7 @@ export class Scheduler {
   private reproducePass = new ReproducePass()
   private compactPass   = new CompactPass()
   private diffusePass   = new FoodDiffusePass()
+  private pipettePass   = new PipettePass()
   private stats!:       StatsCollector
   private phylogeny     = new PhylogenyTracker({ maxLeaves: 64 })
 
@@ -124,6 +126,7 @@ export class Scheduler {
       this.reproducePass.init(device),
       this.compactPass.init(device),
       this.diffusePass.init(device),
+      this.pipettePass.init(device),
     ])
   }
 
@@ -139,9 +142,10 @@ export class Scheduler {
     device.queue.writeBuffer(buf, 0, data)
   }
 
-  /** Add food within a circular region. For future pipette tool (bug 16). */
-  addFood(_cx: number, _cy: number, _radius: number, _amountRaw: number): void {
-    // Patches foodBufA via writeBuffer. Implemented when pipette UI is added.
+  addFood(cx: number, cy: number, radius: number, amountRaw: number): void {
+    const enc = this.ctx.device.createCommandEncoder()
+    this.pipettePass.run(enc, this.foodBufA, cx, cy, radius, amountRaw)
+    this.ctx.device.queue.submit([enc.finish()])
   }
 
   step(dtMs: number): void {

@@ -5,11 +5,103 @@ import { seedBacteria } from '../sim/seed'
 import { Scheduler } from '../sim/scheduler'
 import { PetriRenderer } from '../render/petri-renderer'
 import { useSimStore } from '../state/store'
-import { INITIAL_BACTERIA_COUNT } from '../sim/constants'
+import { INITIAL_BACTERIA_COUNT, SIM_WIDTH, SIM_HEIGHT, FOOD_INITIAL_PER_CELL } from '../sim/constants'
 
 export function PetriCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef  = useRef<HTMLCanvasElement>(null)
+  const overlayRef = useRef<HTMLCanvasElement>(null)
+  const schedulerRef = useRef<Scheduler | null>(null)
   const { setTick, restartKey, restartSeed } = useSimStore()
+
+  // Overlay drawing + pointer logic
+  useEffect(() => {
+    const overlay = overlayRef.current
+    if (!overlay) return
+    const ctx2d = overlay.getContext('2d')!
+
+    let pointerDown = false
+    let lastDeposit = 0
+    let rafPending = false
+    let lastMoveEvent: PointerEvent | null = null
+
+    function getSimCoords(e: PointerEvent): { simX: number; simY: number } {
+      const rect = overlay.getBoundingClientRect()
+      const simX = ((e.clientX - rect.left) / rect.width) * SIM_WIDTH
+      const simY = ((e.clientY - rect.top) / rect.height) * SIM_HEIGHT
+      return { simX, simY }
+    }
+
+    function drawCircle(e: PointerEvent) {
+      const state = useSimStore.getState()
+      if (!state.params.pipetteActive) { ctx2d.clearRect(0, 0, overlay.width, overlay.height); return }
+      const rect = overlay.getBoundingClientRect()
+      const px = e.clientX - rect.left
+      const py = e.clientY - rect.top
+      const radiusPx = (state.params.pipetteRadius / SIM_WIDTH) * overlay.width
+      ctx2d.clearRect(0, 0, overlay.width, overlay.height)
+      ctx2d.beginPath()
+      ctx2d.arc(px, py, radiusPx, 0, Math.PI * 2)
+      ctx2d.strokeStyle = 'rgba(80, 220, 120, 0.85)'
+      ctx2d.lineWidth = 1.5
+      ctx2d.stroke()
+    }
+
+    function tryDeposit(e: PointerEvent) {
+      const scheduler = schedulerRef.current
+      if (!scheduler) return
+      const state = useSimStore.getState()
+      if (!state.params.pipetteActive) return
+      const now = performance.now()
+      if (now - lastDeposit < 16) return
+      lastDeposit = now
+      const { simX, simY } = getSimCoords(e)
+      const amountRaw = Math.round(state.params.pipetteAmount * FOOD_INITIAL_PER_CELL)
+      scheduler.addFood(simX, simY, state.params.pipetteRadius, amountRaw)
+    }
+
+    function onPointerMove(e: PointerEvent) {
+      lastMoveEvent = e
+      if (!rafPending) {
+        rafPending = true
+        requestAnimationFrame(() => {
+          rafPending = false
+          if (lastMoveEvent) drawCircle(lastMoveEvent)
+        })
+      }
+      if (pointerDown) tryDeposit(e)
+    }
+
+    function onPointerDown(e: PointerEvent) {
+      const state = useSimStore.getState()
+      if (!state.params.pipetteActive) return
+      pointerDown = true
+      overlay.setPointerCapture(e.pointerId)
+      tryDeposit(e)
+    }
+
+    function onPointerUp(e: PointerEvent) {
+      pointerDown = false
+      overlay.releasePointerCapture(e.pointerId)
+    }
+
+    function onPointerLeave() {
+      if (!pointerDown) ctx2d.clearRect(0, 0, overlay.width, overlay.height)
+    }
+
+    overlay.addEventListener('pointermove', onPointerMove)
+    overlay.addEventListener('pointerdown', onPointerDown)
+    overlay.addEventListener('pointerup', onPointerUp)
+    overlay.addEventListener('pointercancel', onPointerUp)
+    overlay.addEventListener('pointerleave', onPointerLeave)
+
+    return () => {
+      overlay.removeEventListener('pointermove', onPointerMove)
+      overlay.removeEventListener('pointerdown', onPointerDown)
+      overlay.removeEventListener('pointerup', onPointerUp)
+      overlay.removeEventListener('pointercancel', onPointerUp)
+      overlay.removeEventListener('pointerleave', onPointerLeave)
+    }
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -36,6 +128,8 @@ export function PetriCanvas() {
       await scheduler.init(INITIAL_BACTERIA_COUNT)
       if (destroyed) { ctx.device.destroy(); return }
 
+      schedulerRef.current = scheduler
+
       let last = performance.now()
       function frame(now: number) {
         if (destroyed) return
@@ -54,8 +148,14 @@ export function PetriCanvas() {
     }
 
     init().catch(console.error)
-    return () => { destroyed = true; cancelAnimationFrame(animId) }
+    return () => {
+      destroyed = true
+      cancelAnimationFrame(animId)
+      schedulerRef.current = null
+    }
   }, [restartKey, restartSeed])
+
+  const pipetteActive = useSimStore(s => s.params.pipetteActive)
 
   return (
     <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -65,8 +165,23 @@ export function PetriCanvas() {
         borderRadius: '50%',
         overflow: 'hidden',
         boxShadow: '0 0 0 2px #2a3a4a, 0 0 40px rgba(0,0,0,0.6)',
+        position: 'relative',
       }}>
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+        <canvas
+          ref={overlayRef}
+          width={1024}
+          height={1024}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: pipetteActive ? 'auto' : 'none',
+            cursor: pipetteActive ? 'crosshair' : 'default',
+          }}
+        />
       </div>
     </div>
   )
